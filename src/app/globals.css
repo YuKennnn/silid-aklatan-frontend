@@ -1,0 +1,394 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+
+  /* Institutional Shell — Deep Archival Pine */
+  --shell-forest: #0d221b;
+  --shell-forest-lift: #143127;
+  --shell-subtle: rgb(255 255 255 / 0.07);
+  --shell-active: rgb(255 255 255 / 0.13);
+  --shell-border: rgb(224 238 231 / 0.11);
+  --shell-ink: #f3f6f4;
+  --shell-muted: #9eb6ab;
+
+  /* Reading Room Daylight Surfaces — Warm Alabaster Paper */
+  --canvas-vellum: #f6f4ef;
+  --plate-elevated: #fdfcf9;
+  --panel-stone: #ece8df;
+  --panel-stone-hover: #e3ded3;
+
+  /* Typography Inks (WCAG AA+ on warm alabaster) */
+  --ink-primary: #141f1a;
+  --ink-secondary: #3f5048;
+  --ink-muted: #5a6b63;
+
+  /* Borders & Quiet Dividers */
+  --seam-hairline: #dfd9cc;
+  --seam-strong: #b8b09f;
+
+  /* Primary Action — Terracotta Vermilion */
+  --accent-primary: #a63424;
+  --accent-hover: #8f2a1c;
+  --accent-active: #762115;
+  --accent-ink: #fdfcf9;
+
+  /* Soft Warm Elevations (declare border OR shadow once, never ghost cards) */
+  --shadow-card: 0 1px 2px rgb(16 34 27 / 0.05), 0 6px 20px -10px rgb(16 34 27 / 0.12);
+  --shadow-card-hover: 0 4px 10px -2px rgb(16 34 27 / 0.08), 0 18px 34px -16px rgb(16 34 27 / 0.18);
+  --shadow-book: 0 2px 6px rgb(13 34 27 / 0.14), 0 12px 24px -12px rgb(13 34 27 / 0.28);
+  --shadow-book-hover: 0 6px 14px -2px rgb(13 34 27 / 0.18), 0 22px 36px -14px rgb(13 34 27 / 0.34);
+  --shadow-dialog: 0 24px 64px -16px rgb(10 24 19 / 0.38);
+
+  /* Semantic Status Pairs (muted archival pigments, >= 4.5:1 contrast) */
+  --status-available-ink: #145338;
+  --status-available-bg: #e6f2eb;
+  --status-available-dot: #1f7a53;
+
+  --status-requested-ink: #124572;
+  --status-requested-bg: #e7eff7;
+  --status-requested-dot: #2468a6;
+
+  --status-borrowed-ink: #754a0a;
+  --status-borrowed-bg: #f8efd9;
+  --status-borrowed-dot: #b57717;
+
+  --status-danger-ink: #8f2518;
+  --status-danger-bg: #faeae7;
+  --status-danger-dot: #c13928;
+
+  --status-neutral-ink: #44534c;
+  --status-neutral-bg: #eae6dc;
+  --status-neutral-dot: #6b7b73;
+
+  --focus-ring: #0f4c81;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--canvas-vellum);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scrollbar-color: #c2baa8 transparent;
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--canvas-vellum);
+  color: var(--ink-primary);
+  line-height: 1.5;
+  text-align: start;
+  caret-color: var(--accent-primary);
+}
+
+::selection {
+  background-color: #d7e6dd;
+  color: #0d221b;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  text-underline-offset: 0.2em;
+}
+
+/* High-contrast accessible focus ring */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Tabular numerals strictly for data (IDs, counts, dates) */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Canonical visually-hidden utility that reveals focusable skip links */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Atmospheric forest panel for Sign-In (subtle architectural light, no neon) */
+.forest-canvas {
+  background-color: var(--shell-forest);
+  background-image: radial-gradient(
+    ellipse 85% 70% at 15% 10%,
+    rgb(34 84 65 / 0.42),
+    transparent 65%
+  );
+}
+
+/* Native <dialog> modal with smooth discrete top-layer reveal */
+dialog.archival-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid rgb(20 31 26 / 0.12);
+  border-radius: 0.875rem;
+  background: var(--plate-elevated);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-dialog);
+  max-width: min(33rem, calc(100vw - 2rem));
+  width: 100%;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  opacity: 0;
+}
+
+dialog.archival-dialog[open] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.archival-dialog {
+    transform: translateY(8px) scale(0.985);
+    transition:
+      opacity 180ms var(--ease-out-expo),
+      transform 220ms var(--ease-out-expo),
+      display 180ms allow-discrete,
+      overlay 180ms allow-discrete;
+  }
+
+  dialog.archival-dialog[open] {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog.archival-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+}
+
+dialog.archival-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.archival-dialog::backdrop {
+  background: rgb(11 26 20 / 0.52);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Unified form controls (>=1rem prevents mobile zoom, >=44px touch targets) */
+.field-input,
+.field-select,
+.field-textarea {
+  width: 100%;
+  font: inherit;
+  font-size: max(0.9375rem, 16px);
+  line-height: 1.45;
+  color: var(--ink-primary);
+  background-color: var(--plate-elevated);
+  border: 1px solid var(--seam-strong);
+  border-radius: 0.5rem;
+  padding: 0.5625rem 0.8125rem;
+  min-block-size: 2.75rem;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.field-select {
+  appearance: none;
+  padding-inline-end: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%233f5048' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem 1rem;
+}
+
+.field-select-inline {
+  appearance: none;
+  width: 100%;
+  min-block-size: 2.5rem;
+  border-radius: 0.5rem;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%233f5048' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 1rem 1rem;
+  padding: 0.5rem 2rem 0.5rem 0.75rem;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.field-select-inline:hover {
+  background-color: var(--canvas-vellum);
+}
+
+.field-input::placeholder,
+.field-textarea::placeholder {
+  color: var(--ink-muted);
+}
+
+.field-input:hover,
+.field-select:hover,
+.field-textarea:hover {
+  border-color: var(--ink-secondary);
+}
+
+.field-input:focus-visible,
+.field-select:focus-visible,
+.field-textarea:focus-visible {
+  outline: none;
+  border-color: var(--shell-forest);
+  box-shadow: 0 0 0 3px rgb(15 76 129 / 0.18);
+}
+
+.field-input[aria-invalid="true"],
+.field-select[aria-invalid="true"],
+.field-textarea[aria-invalid="true"] {
+  border-color: var(--accent-primary);
+  background-color: #fffbfa;
+}
+
+/* Tactile book shelf item lift (compositor-only properties) */
+.book-shelf-cover {
+  box-shadow: var(--shadow-book);
+  transition: box-shadow 220ms var(--ease-out-expo);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .book-shelf-cover {
+    transition:
+      transform 240ms var(--ease-out-expo),
+      box-shadow 240ms var(--ease-out-expo);
+  }
+
+  .group:hover .book-shelf-cover,
+  .group:focus-visible .book-shelf-cover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-book-hover);
+  }
+}
+
+/* Elevated book surface */
+.surface-card {
+  background-color: var(--plate-elevated);
+  border-radius: 0.875rem;
+  box-shadow: var(--shadow-card);
+}
+
+/* Responsive scroll-contained ledger tables */
+.ledger-table-region {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  border-radius: 0.875rem;
+  background: var(--plate-elevated);
+  box-shadow: var(--shadow-card);
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.ledger-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: #f1eee7;
+  border-bottom: 1px solid var(--seam-hairline);
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  text-wrap: balance;
+}
+
+.ledger-table tbody td,
+.ledger-table tbody th {
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--seam-hairline);
+  vertical-align: middle;
+}
+
+.ledger-table tbody tr:last-child td,
+.ledger-table tbody tr:last-child th {
+  border-bottom: none;
+}
+
+.ledger-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.ledger-table tbody tr:hover {
+  background-color: #f8f5ee;
+}
+
+/* Subtle shimmer skeleton respecting reduced motion */
+.skeleton {
+  background-color: var(--panel-stone);
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: subtle-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes subtle-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (forced-colors: active) {
+  .surface-card,
+  .ledger-table-region,
+  dialog.archival-dialog {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .field-input:focus-visible,
+  .field-select:focus-visible,
+  .field-textarea:focus-visible {
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+}
