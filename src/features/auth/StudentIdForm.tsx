@@ -148,7 +148,8 @@ export function StudentIdForm() {
                 className="field-input tabular mt-1.5 font-mono"
               />
               <p id="student-id-hint" className="mt-2 text-xs text-[var(--ink-muted)]">
-                4–20 digits and dashes. Saved once permanently.
+                Enter the number printed on your DNSC ID card (4–20 digits and dashes). Saved once
+                permanently.
               </p>
               {fieldError ? (
                 <p
@@ -184,7 +185,7 @@ export function StudentIdForm() {
       <ConfirmDialog
         open={confirmOpen}
         title="Save this Student ID?"
-        description="Once saved, it is permanently linked to your account. Contact a library administrator if a correction is ever needed."
+        description="Once saved, it is permanently linked to your account. Contact a librarian or administrator if a correction is ever needed."
         confirmLabel="Save permanently"
         cancelLabel="Edit"
         variant="danger"

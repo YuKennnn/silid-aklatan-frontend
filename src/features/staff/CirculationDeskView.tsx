@@ -9,12 +9,14 @@ import {
   UserSearch,
   XCircle,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Pagination } from "@/components/ui/Pagination";
 import { OverdueBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastRegion";
+import { useAuth } from "@/features/auth/AuthProvider";
 import { isApiError } from "@/lib/api/errors";
 import {
   listStaffBorrowRequests,
@@ -30,12 +32,13 @@ import { formatManilaDateTime } from "@/lib/date";
 import type { StaffBorrowPage, StaffBorrowRecord } from "@/lib/types";
 import { HandoverDialog } from "./HandoverDialog";
 import { RejectDialog } from "./RejectDialog";
-import { StudentWalkInDialog } from "./StudentWalkInDrawer";
 
 type QueueCounts = Partial<Record<StaffQueueStatus, number>>;
 
 export function CirculationDeskView() {
+  const { profile } = useAuth();
   const { notifySuccess, notifyError } = useToast();
+  const isLibrarian = profile?.role === "librarian";
 
   const [activeStatus, setActiveStatus] = useState<StaffQueueStatus>("Requested");
   const [page, setPage] = useState(1);
@@ -50,7 +53,11 @@ export function CirculationDeskView() {
   const [handoverTarget, setHandoverTarget] = useState<StaffBorrowRecord | null>(null);
   const [returnTarget, setReturnTarget] = useState<StaffBorrowRecord | null>(null);
   const [returning, setReturning] = useState(false);
-  const [walkInOpen, setWalkInOpen] = useState(false);
+
+  const activeStatusRef = useRef<StaffQueueStatus>(activeStatus);
+  useEffect(() => {
+    activeStatusRef.current = activeStatus;
+  }, [activeStatus]);
 
   const requestKey = `${activeStatus}|${page}|${reloadTick}`;
   const loading = loadedKey !== requestKey;
@@ -87,9 +94,10 @@ export function CirculationDeskView() {
 
   useEffect(() => {
     let cancelled = false;
+    const otherStatuses = STAFF_QUEUE_STATUSES.filter((s) => s !== activeStatusRef.current);
 
     Promise.all(
-      STAFF_QUEUE_STATUSES.map(async (queueStatus) => {
+      otherStatuses.map(async (queueStatus) => {
         try {
           const res = await listStaffBorrowRequests({
             status: queueStatus,
@@ -153,16 +161,24 @@ export function CirculationDeskView() {
   }
 
   const hasActions =
-    activeStatus === "Requested" ||
-    activeStatus === "Ready for pickup" ||
-    activeStatus === "Borrowed";
+    isLibrarian &&
+    (activeStatus === "Requested" ||
+      activeStatus === "Ready for pickup" ||
+      activeStatus === "Borrowed");
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-serif text-3xl leading-none font-semibold tracking-tight text-[var(--ink-primary)]">
-          Circulation Desk
-        </h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="font-serif text-3xl leading-none font-semibold tracking-tight text-[var(--ink-primary)]">
+            {isLibrarian ? "Circulation Desk" : "Borrow Requests"}
+          </h1>
+          {!isLibrarian ? (
+            <span className="inline-flex items-center rounded-full bg-[var(--panel-stone)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink-secondary)]">
+              Read-only
+            </span>
+          ) : null}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -175,14 +191,15 @@ export function CirculationDeskView() {
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            onClick={() => setWalkInOpen(true)}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)]"
-          >
-            <UserSearch className="h-4 w-4" aria-hidden="true" />
-            Find student / Walk-in
-          </button>
+          {isLibrarian ? (
+            <Link
+              href="/staff/walk-in"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)]"
+            >
+              <UserSearch className="h-4 w-4" aria-hidden="true" />
+              Find student / Walk-in
+            </Link>
+          ) : null}
         </div>
       </div>
 
@@ -412,51 +429,49 @@ export function CirculationDeskView() {
         </>
       ) : null}
 
-      <RejectDialog
-        record={rejectTarget}
-        onClose={() => setRejectTarget(null)}
-        onSuccess={triggerRefresh}
-      />
+      {isLibrarian ? (
+        <>
+          <RejectDialog
+            record={rejectTarget}
+            onClose={() => setRejectTarget(null)}
+            onSuccess={triggerRefresh}
+          />
 
-      <HandoverDialog
-        record={handoverTarget}
-        onClose={() => setHandoverTarget(null)}
-        onSuccess={triggerRefresh}
-      />
+          <HandoverDialog
+            record={handoverTarget}
+            onClose={() => setHandoverTarget(null)}
+            onSuccess={triggerRefresh}
+          />
 
-      <ConfirmDialog
-        open={returnTarget !== null}
-        title="Confirm book return?"
-        description="This frees the copy immediately and cannot be undone."
-        confirmLabel="Confirm Return"
-        cancelLabel="Cancel"
-        variant="danger"
-        isLoading={returning}
-        details={
-          returnTarget ? (
-            <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
-              <p className="font-serif font-semibold text-[var(--ink-primary)]">
-                {returnTarget.book.title}
-              </p>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                <span className="tabular font-mono">#{returnTarget.id}</span> ·{" "}
-                <span className="capitalize">{returnTarget.student.name || "Unnamed"}</span>
-                {returnTarget.student.student_id ? (
-                  <span className="tabular font-mono"> ({returnTarget.student.student_id})</span>
-                ) : null}
-              </p>
-            </div>
-          ) : null
-        }
-        onConfirm={() => void handleConfirmReturn()}
-        onClose={() => setReturnTarget(null)}
-      />
-
-      <StudentWalkInDialog
-        open={walkInOpen}
-        onClose={() => setWalkInOpen(false)}
-        onDeskChanged={triggerRefresh}
-      />
+          <ConfirmDialog
+            open={returnTarget !== null}
+            title="Confirm book return?"
+            description="This frees the copy immediately and cannot be undone."
+            confirmLabel="Confirm Return"
+            cancelLabel="Cancel"
+            variant="danger"
+            isLoading={returning}
+            details={
+              returnTarget ? (
+                <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
+                  <p className="font-serif font-semibold text-[var(--ink-primary)]">
+                    {returnTarget.book.title}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                    <span className="tabular font-mono">#{returnTarget.id}</span> ·{" "}
+                    <span className="capitalize">{returnTarget.student.name || "Unnamed"}</span>
+                    {returnTarget.student.student_id ? (
+                      <span className="tabular font-mono"> ({returnTarget.student.student_id})</span>
+                    ) : null}
+                  </p>
+                </div>
+              ) : null
+            }
+            onConfirm={() => void handleConfirmReturn()}
+            onClose={() => setReturnTarget(null)}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

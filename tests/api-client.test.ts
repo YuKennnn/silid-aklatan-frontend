@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { apiRequest, apiRequestWithMeta } from "@/lib/api/client";
+import {
+  apiRequest,
+  apiRequestWithMeta,
+  subscribeAuthEvents,
+  type AuthLifecycleEvent,
+} from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import {
+  changeAccountRole,
+  fixAccountStudentId,
+  listAccountChanges,
+  searchAccounts,
+  searchAllAccounts,
+} from "@/lib/api/accounts";
 import { buildBookSearchQuery } from "@/lib/api/books";
 import { createWalkInBorrow } from "@/lib/api/staff";
 
@@ -183,5 +195,190 @@ describe("apiRequest & error normalization", () => {
     });
     expect(res.status).toBe(200);
     expect(res.data.ok).toBe(true);
+  });
+
+  it("refreshes access token once on 401 and retries successfully without signing out", async () => {
+    const events: AuthLifecycleEvent[] = [];
+    const unsubscribe = subscribeAuthEvents((event) => events.push(event));
+
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ detail: "Invalid or expired token" }, 401))
+      .mockResolvedValueOnce(jsonResponse({ status: "recovered" }, 200));
+
+    try {
+      const data = await apiRequest<{ status: string }>("/books", {
+        baseUrl: "https://api.example.test",
+        getAccessToken: async () => "stale-token",
+        refreshAccessToken: async () => "fresh-token",
+        fetchImpl: mockFetch as unknown as typeof fetch,
+      });
+
+      expect(data).toEqual({ status: "recovered" });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      const [, secondInit] = mockFetch.mock.calls[1] as unknown as [string, RequestInit];
+      expect((secondInit.headers as Headers).get("Authorization")).toBe("Bearer fresh-token");
+      expect(events).toEqual([]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("emits unauthorized auth event once when 401 refresh fails", async () => {
+    const events: AuthLifecycleEvent[] = [];
+    const unsubscribe = subscribeAuthEvents((event) => events.push(event));
+
+    const mockFetch = vi.fn(async () => jsonResponse({ detail: "Invalid or expired token" }, 401));
+
+    try {
+      await expect(
+        apiRequest("/books", {
+          baseUrl: "https://api.example.test",
+          getAccessToken: async () => "stale-token",
+          refreshAccessToken: async () => null,
+          fetchImpl: mockFetch as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ status: 401 });
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([{ type: "unauthorized", detail: "Invalid or expired token" }]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("emits deactivated auth event on 403 inactive account without retrying", async () => {
+    const events: AuthLifecycleEvent[] = [];
+    const unsubscribe = subscribeAuthEvents((event) => events.push(event));
+
+    const mockFetch = vi.fn(async () =>
+      jsonResponse({ detail: "This account is not active" }, 403),
+    );
+
+    try {
+      await expect(
+        apiRequest("/books", {
+          baseUrl: "https://api.example.test",
+          getAccessToken: async () => "valid-token",
+          refreshAccessToken: async () => "should-not-run",
+          fetchImpl: mockFetch as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ status: 403, detail: "This account is not active" });
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([{ type: "deactivated", detail: "This account is not active" }]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("emits role_changed auth event on 403 caller role change without retrying", async () => {
+    const events: AuthLifecycleEvent[] = [];
+    const unsubscribe = subscribeAuthEvents((event) => events.push(event));
+
+    const mockFetch = vi.fn(async () =>
+      jsonResponse({ detail: "Your own role changed. Please sign in again." }, 403),
+    );
+
+    try {
+      await expect(
+        changeAccountRole("user-2", "librarian", "Assigned desk staff", {
+          baseUrl: "https://api.example.test",
+          getAccessToken: async () => "valid-token",
+          fetchImpl: mockFetch as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ status: 403 });
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([
+        { type: "role_changed", detail: "Your own role changed. Please sign in again." },
+      ]);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("sends account search in POST body omitting blank q and loads all pages for role filtering", async () => {
+    const firstPageItems = Array.from({ length: 100 }, (_, i) => ({
+      user_id: `u-${i}`,
+      email: `user${i}@dnsc.edu.ph`,
+      name: `User ${i}`,
+      role: i === 0 ? "admin" : "student",
+      student_id: i === 0 ? null : `2023-${String(i).padStart(5, "0")}`,
+      is_active: true,
+    }));
+    const secondPageItems = [
+      {
+        user_id: "u-100",
+        email: "lib@dnsc.edu.ph",
+        name: "Librarian One",
+        role: "librarian",
+        student_id: null,
+        is_active: true,
+      },
+    ];
+
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ items: firstPageItems, total: 101, page: 1, page_size: 100 }, 200),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ items: secondPageItems, total: 101, page: 2, page_size: 100 }, 200),
+      );
+
+    const all = await searchAllAccounts("   ", {
+      baseUrl: "https://api.example.test",
+      getAccessToken: async () => "tok",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+    });
+
+    expect(all).toHaveLength(101);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const [firstUrl, firstInit] = mockFetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(firstUrl).toBe("https://api.example.test/accounts/search");
+    expect(firstInit.method).toBe("POST");
+    expect(JSON.parse(String(firstInit.body))).toEqual({ page_size: 100 });
+  });
+
+  it("calls student-id fix, account search, and change log with clean payloads", async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ items: [], total: 0, page: 1, page_size: 20 }, 200))
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            user_id: "u-1",
+            email: "s@dnsc.edu.ph",
+            name: "Student",
+            role: "student",
+            student_id: "2023-00123",
+            is_active: true,
+          },
+          200,
+        ),
+      )
+      .mockResolvedValueOnce(jsonResponse({ items: [], total: 0, page: 2, page_size: 20 }, 200));
+
+    const opts = {
+      baseUrl: "https://api.example.test",
+      getAccessToken: async () => "tok",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+    };
+
+    await searchAccounts({ q: "  2023-00123  " }, opts);
+    await fixAccountStudentId("u-1", " 2023-00123 ", "  Typo   at sign-up ", opts);
+    await listAccountChanges({ page: 2, page_size: 20 }, opts);
+
+    expect(JSON.parse(String((mockFetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({
+      q: "2023-00123",
+    });
+    expect(JSON.parse(String((mockFetch.mock.calls[1] as unknown as [string, RequestInit])[1].body))).toEqual({
+      student_id: "2023-00123",
+      reason: "Typo at sign-up",
+    });
+    expect((mockFetch.mock.calls[2] as unknown as [string, RequestInit])[0]).toBe(
+      "https://api.example.test/account-changes?page=2&page_size=20",
+    );
   });
 });

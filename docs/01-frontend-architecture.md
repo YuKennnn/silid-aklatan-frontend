@@ -35,9 +35,15 @@ flowchart LR
 | `/catalog` | All signed-in students and library staff | `CatalogBrowser` | `GET /books` |
 | `/catalog/[id]` | All signed-in students and library staff | `BookDetailView` | `GET /books/{id}`, `POST /borrow-requests`, `GET /me/borrowings` |
 | `/borrowings` | Students only (staff are sent to `/staff/desk`) | `StudentBorrowingsView` | `GET /me/borrowings`, `POST /borrow-requests/{id}/cancel` |
-| `/assistant` | Students only (staff are sent to `/staff/desk`) | `RecommenderView` | `POST /chat/recommendations`, `POST /borrow-requests` |
-| `/staff/desk` | Librarians and admins (students are sent to `/catalog`) | `CirculationDeskView` | `GET /borrow-requests`, `/ready`, `/reject`, `/handover`, `/return`, `POST /students/find`, `POST /walk-ins` |
-| `/staff/catalog` | Librarians and admins (students are sent to `/catalog`) | `StaffCatalogView` | `GET /books`, `POST /books`, `PATCH /books/{id}`, `/retire`, `/restore` |
+| `/assistant` | Students only (staff are sent to `/staff/desk`) | `RecommenderView` | `POST /chat/recommendations`, `POST /borrow-requests`, `GET /books/{id}` |
+| `/account` | All signed-in students and library staff (opened via sidebar profile card) | `AccountView` | `GET /me`, `GET /health`, `GET /health/db`, local & global Supabase sign-out |
+| `/settings` | All signed-in students and library staff | `SettingsView` | Browser-local Light (default), Dark, and System theme plus text size, reduced motion, and high contrast |
+| `/rules` | All signed-in students and library staff | `LibraryRulesPage` | Static DNSC borrowing limits, privacy notice, and Open Library attribution |
+| `/staff/desk` | Librarians (full actions) and admins (read-only list); students sent to `/catalog` | `CirculationDeskView` | `GET /borrow-requests`, plus `/ready`, `/reject`, `/handover`, `/return` (librarian only) |
+| `/staff/walk-in` | Librarians only (admins sent to `/staff/accounts`, students sent to `/catalog`) | `WalkInWorkspace` | `POST /students/find`, `GET /books`, `POST /walk-ins` |
+| `/staff/catalog` | Librarians (full management) and admins (read-only inventory); students sent to `/catalog` | `StaffCatalogView` | `GET /books`, plus `POST /books`, `PATCH /books/{id}`, `/retire`, `/restore` (librarian only) |
+| `/staff/accounts` | Librarians (students only + Fix Student ID) and admins (all accounts + Role Filter + Change Role + Fix Student ID) | `AccountsView` | `POST /accounts/search`, `PUT /accounts/{user_id}/student-id`, `PUT /accounts/{user_id}/role` |
+| `/admin/changes` | Admins only (librarians sent to `/staff/desk`, students sent to `/catalog`) | `ChangeLogView` | `GET /account-changes` |
 
 ## Folder Organization
 
@@ -73,8 +79,8 @@ All pages send requests through the shared helper in `src/lib/api/`. Individual 
 | **BR-01** | Always call `GET /me` first after sign-in before opening any book, borrow, or assistant request. | `AuthProvider` |
 | **BR-02** | Read the user's official role only from `GET /me`, never from browser storage. | `AuthProvider`, route layouts |
 | **BR-03** | Never print sign-in tokens to logs, never place tokens in page addresses, and do not send cookies to the backend server. | `supabase.ts`, `api/client.ts` |
-| **BR-04** | Never place a Student ID in a browser address bar, link query, or browser storage. | `staff.ts` (`POST /students/find`), `StudentWalkInDialog` (`StudentWalkInDrawer.tsx`) |
-| **BR-05** | Always show a confirmation window before permanent actions: saving a Student ID, recording a book return, or retiring a book. | `ConfirmDialog`, `StudentIdForm`, `CirculationDeskView`, `StaffCatalogView` |
+| **BR-04** | Never place a Student ID in a browser address bar, link query, or browser storage. | `staff.ts` (`POST /students/find`), `accounts.ts` (`POST /accounts/search`), `WalkInWorkspace`, `AccountsView` |
+| **BR-05** | Always show a confirmation window before permanent or logged actions: saving/fixing a Student ID, changing an account role, recording a book return, or retiring a book. | `ConfirmDialog`, `StudentIdForm`, `FixStudentIdDialog`, `ChangeRoleDialog`, `CirculationDeskView`, `StaffCatalogView` |
 | **BR-06** | Hide the email/password demo login form in production unless `NEXT_PUBLIC_ENABLE_DEMO_LOGIN` is set to `true` locally. | `env.ts`, `SignInView` |
 | **BR-07** | When the server says too many requests were sent (`429`), show the wait time and do not retry automatically in a loop. | `api/client.ts`, `ToastRegion` |
 | **BR-08** | When access is denied (`403`), show the exact reason and do not repeat the request. | `AuthProvider`, feature views |

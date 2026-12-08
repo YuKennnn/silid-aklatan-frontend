@@ -15,33 +15,38 @@
 
 | Method and Path | Who May Use It | Helper Function (`src/lib/api/`) | Important Rules |
 | :--- | :--- | :--- | :--- |
-| `GET /health` | Public | — (used by Render hosting to check server uptime) | Returns `{"status": "ok"}` |
+| `GET /health` | Public | `health.ts#getServerHealth` | Returns `{"status": "ok"}` (also used on-demand in `/account`) |
+| `GET /health/db` | Public | `health.ts#getDatabaseHealth` | Returns `{"status": "ok"}` or `503` when database is unreachable (checked on-demand in `/account`) |
 | `GET /auth/me` | Active DNSC user | `me.ts#getAuthMe` | Basic sign-in check (`user_id`, `email`) |
 | `GET /me` | Active DNSC user | `me.ts#getMyProfile` | Creates a `student` profile on first login and returns official role (`BR-01`, `BR-02`) |
 | `PUT /me/student-id` | Student | `me.ts#saveStudentId` | Saves Student ID once only; 4 to 20 digits and dashes [OPEN: D-10] (`BR-05`) |
 | `GET /books` | Any signed-in user | `books.ts#searchBooks` | Filters by `q` (up to 300 characters), `subject` (left out when viewing all), `available_only`, `page`, and `page_size` (up to 100). Students never see retired books. |
 | `GET /books/{id}` | Any signed-in user | `books.ts#getBook` | Returns one book; retired books return `404` for students |
-| `POST /books` | Librarian, Admin | `books.ts#createBook` | Adds a new book with 5 copies (`title`, `author`, `subject`); duplicate title and author return `409` |
-| `PATCH /books/{id}` | Librarian, Admin | `books.ts#updateBook` | Updates only the changed fields; sending an empty update returns `422` |
-| `POST /books/{id}/retire` | Librarian, Admin | `books.ts#retireBook` | Hides the book from students and rejects waiting requests with reason `"Book retired"` (`BR-05`) |
-| `POST /books/{id}/restore` | Librarian, Admin | `books.ts#restoreBook` | Brings a retired book back to the active catalog |
+| `POST /books` | Librarian | `books.ts#createBook` | Adds a new book with 5 copies (`title`, `author`, `subject`); duplicate title and author return `409` |
+| `PATCH /books/{id}` | Librarian | `books.ts#updateBook` | Updates only the changed fields; sending an empty update returns `422` |
+| `POST /books/{id}/retire` | Librarian | `books.ts#retireBook` | Hides the book from students and rejects waiting requests with reason `"Book retired"` (`BR-05`) |
+| `POST /books/{id}/restore` | Librarian | `books.ts#restoreBook` | Brings a retired book back to the active catalog |
 | `POST /borrow-requests` | Student (with Student ID) | `borrowing.ts#requestBook` | Requests 1 book; checks 3-book limit, 1 copy per title, available copies, and no overdue books |
 | `POST /borrow-requests/{id}/cancel` | Student (record owner) | `borrowing.ts#cancelBorrowRequest` | Cancels a `Requested` or `Ready for pickup` record; safe to repeat |
 | `GET /me/borrowings` | Student | `borrowing.ts#getMyBorrowings` | Lists active holdings (`active=true`) or full history, newest first, with `pickup_until` and `is_overdue` |
-| `GET /borrow-requests` | Librarian, Admin | `staff.ts#listStaffBorrowRequests` | Lists records for one status: `Requested`, `Ready for pickup`, `Borrowed`, `Returned`, or `Expired` |
-| `POST /borrow-requests/{id}/ready` | Librarian, Admin | `staff.ts#markBorrowReady` | Marks a `Requested` book as `Ready for pickup` with a 2-day pickup window |
-| `POST /borrow-requests/{id}/reject` | Librarian, Admin | `staff.ts#rejectBorrowRequest` | Rejects a waiting request with a required reason (1 to 300 characters) |
-| `POST /borrow-requests/{id}/handover` | Librarian, Admin | `staff.ts#handoverBorrowRequest` | Releases a waiting book to the student with an optional due date (today up to 30 days ahead; default 7 days) |
-| `POST /borrow-requests/{id}/return` | Librarian, Admin | `staff.ts#returnBorrowRecord` | Marks a `Borrowed` book as `Returned` and frees the copy; cannot be undone (`BR-05`) |
-| `POST /students/find` | Librarian, Admin | `staff.ts#findStudentById` | Looks up one student by Student ID in the request body (`BR-04`) and lists books currently held |
-| `POST /walk-ins` | Librarian, Admin | `staff.ts#createWalkInBorrow` | Issues a book at the counter; returns `201` for a new record or `200` if a waiting request was handed over |
+| `GET /borrow-requests` | Librarian, Admin | `staff.ts#listStaffBorrowRequests` | Lists records for one status: `Requested`, `Ready for pickup`, `Borrowed`, `Returned`, or `Expired` (read-only for admins) |
+| `POST /borrow-requests/{id}/ready` | Librarian | `staff.ts#markBorrowReady` | Marks a `Requested` book as `Ready for pickup` with a 2-day pickup window |
+| `POST /borrow-requests/{id}/reject` | Librarian | `staff.ts#rejectBorrowRequest` | Rejects a waiting request with a required reason (1 to 300 characters) |
+| `POST /borrow-requests/{id}/handover` | Librarian | `staff.ts#handoverBorrowRequest` | Releases a waiting book to the student with an optional due date (today up to 30 days ahead; default 7 days) |
+| `POST /borrow-requests/{id}/return` | Librarian | `staff.ts#returnBorrowRecord` | Marks a `Borrowed` book as `Returned` and frees the copy; cannot be undone (`BR-05`) |
+| `POST /students/find` | Librarian | `staff.ts#findStudentById` | Looks up one student by Student ID in the request body (`BR-04`) and lists books currently held |
+| `POST /walk-ins` | Librarian | `staff.ts#createWalkInBorrow` | Issues a book at the counter; returns `201` for a new record or `200` if a waiting request was handed over |
+| `POST /accounts/search` | Librarian, Admin | `accounts.ts#searchAccounts` | Searches accounts by name, email, or Student ID in request body (`BR-04`); librarians see students only, admins see all accounts |
+| `PUT /accounts/{user_id}/student-id` | Librarian, Admin | `accounts.ts#fixAccountStudentId` | Corrects a student's ID with a required audit reason (3 to 200 characters) |
+| `PUT /accounts/{user_id}/role` | Admin | `accounts.ts#changeAccountRole` | Changes another account's role (`student`, `librarian`, `admin`) with a required reason (3 to 200 characters); requires confirmation |
+| `GET /account-changes` | Admin | `accounts.ts#listAccountChanges` | Lists every role change and Student ID fix newest first (`profile_changes` audit log) |
 | `POST /chat/recommendations` | Student | `chat.ts#getBookRecommendations` | Recommends up to 3 real catalog books from a prompt (1 to 300 characters); 5/day per student, 3/minute, 50/day school-wide (`BR-09`, `BR-10`) |
 
 ## How the Website Handles Server Errors
 
 | Code | What Happened | What the Website Shows |
 | :--- | :--- | :--- |
-| `401` | Session is missing or expired | Signs the user out cleanly and asks them to sign in again *(enforced on initial `GET /me`; global mid-session sign-out queued in Phase 5)*. |
+| `401` | Session is missing or expired | Refreshes the session once automatically; if still unauthorized, signs the user out cleanly and returns to sign-in. |
 | `403` | Non-`@dnsc.edu.ph` account, inactive account, or wrong role | Shows the exact server message and stops without retrying (`BR-08`). |
 | `404` | Book, borrow record, or Student ID was not found | Shows the exact server message clearly on the page. |
 | `409` | A library rule blocked the action (for example, 3-book limit, overdue book, or another librarian acted first) | Shows the exact server message and refreshes the screen so the data stays up to date. |

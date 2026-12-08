@@ -21,7 +21,8 @@ export function getSupabaseClient(): SupabaseClient {
   cachedClient = createClient(supabaseUrl, key, {
     auth: {
       flowType: "pkce",
-      detectSessionInUrl: true,
+      // /auth/callback performs the single explicit PKCE exchange so codes never double-exchange.
+      detectSessionInUrl: false,
       persistSession: true,
       autoRefreshToken: true,
     },

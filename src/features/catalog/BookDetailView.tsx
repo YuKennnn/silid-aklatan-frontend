@@ -41,7 +41,7 @@ export function BookDetailView({ bookId }: BookDetailViewProps) {
   const [requesting, setRequesting] = useState(false);
 
   const isStudent = profile?.role === "student";
-  const isStaff = profile?.role === "librarian" || profile?.role === "admin";
+  const isLibrarian = profile?.role === "librarian";
   const requestKey = `${bookId}|${isStudent}|${reloadTick}`;
   const loading = loadedKey !== requestKey;
 
@@ -252,7 +252,7 @@ export function BookDetailView({ bookId }: BookDetailViewProps) {
                       </div>
                     </div>
                   )
-                ) : isStaff ? (
+                ) : isLibrarian ? (
                   <Link
                     href={`/staff/catalog?q=${encodeURIComponent(book.title)}`}
                     className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--shell-forest)] px-4 text-sm font-semibold text-[var(--shell-ink)] transition-colors hover:bg-[var(--shell-forest-lift)]"

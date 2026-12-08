@@ -27,8 +27,16 @@ export default function HomePage() {
     return (
       <div className="flex min-h-dvh flex-col bg-[var(--canvas-vellum)]">
         <ColdStartBanner />
-        <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
-          <div className="surface-card p-7 sm:p-8">
+        <header className="forest-canvas safe-top border-b border-[var(--shell-border)] px-4 pb-3 text-[var(--shell-ink)] sm:px-6 lg:px-10">
+          <div className="mx-auto flex max-w-6xl items-center gap-2.5">
+            <BrandMark className="h-6 w-6 shrink-0 text-[var(--shell-ink)]" />
+            <span className="font-serif text-lg leading-none font-semibold tracking-tight text-[var(--shell-ink)]">
+              Silid Aklatan
+            </span>
+          </div>
+        </header>
+        <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
+          <div className="surface-card p-6 sm:p-8">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--status-danger-ink)]">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
             </div>

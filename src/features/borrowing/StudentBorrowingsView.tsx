@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Pagination } from "@/components/ui/Pagination";
 import { OverdueBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastRegion";
-import { useAuth } from "@/features/auth/AuthProvider";
+import { homeRouteForProfile, useAuth } from "@/features/auth/AuthProvider";
 import { cancelBorrowRequest, getMyBorrowings } from "@/lib/api/borrowing";
 import { isApiError } from "@/lib/api/errors";
 import { DEFAULT_PAGE_SIZE, MAX_HELD_BOOKS, WAITING_STATUSES } from "@/lib/constants";
@@ -39,7 +39,7 @@ export function StudentBorrowingsView() {
 
   useEffect(() => {
     if (profile && !isStudent) {
-      router.replace("/staff/desk");
+      router.replace(homeRouteForProfile(profile));
     }
   }, [profile, isStudent, router]);
 

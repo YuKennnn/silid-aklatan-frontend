@@ -1,15 +1,10 @@
 "use client";
 
-import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ColdStartBanner } from "@/components/layout/ColdStartBanner";
 import { BrandMark } from "@/components/ui/BrandMark";
-import {
-  DEFAULT_BORROW_DAYS,
-  MAX_HELD_BOOKS,
-  OPEN_LIBRARY_BASE_URL,
-  PICKUP_WINDOW_DAYS,
-} from "@/lib/constants";
+import { ALLOWED_EMAIL_DOMAIN, OPEN_LIBRARY_BASE_URL } from "@/lib/constants";
 import { getPublicEnv, isSupabaseConfigured } from "@/lib/env";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -48,6 +43,7 @@ export function SignInView({ notice }: SignInViewProps) {
   const [authError, setAuthError] = useState<string | null>(notice ?? null);
 
   // Dev-only demo login state (never rendered when NEXT_PUBLIC_ENABLE_DEMO_LOGIN !== "true").
+  const [demoOpen, setDemoOpen] = useState(false);
   const [demoEmail, setDemoEmail] = useState("");
   const [demoPassword, setDemoPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -69,7 +65,7 @@ export function SignInView({ notice }: SignInViewProps) {
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
           queryParams: {
-            hd: "dnsc.edu.ph",
+            hd: ALLOWED_EMAIL_DOMAIN,
             prompt: "select_account",
           },
         },
@@ -114,58 +110,49 @@ export function SignInView({ notice }: SignInViewProps) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--canvas-vellum)]">
+    <div className="flex h-dvh flex-col overflow-y-auto bg-[var(--canvas-vellum)]">
       <ColdStartBanner />
-      <main className="grid flex-1 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-        {/* Left Archival Pine Panel */}
-        <section className="forest-canvas flex flex-col justify-between px-7 py-8 text-[var(--shell-ink)] sm:px-10 md:py-12 lg:px-16 lg:py-14">
-          <div className="flex items-center gap-3">
-            <BrandMark className="h-8 w-8 text-[var(--shell-ink)]" />
-          </div>
 
-          <div className="my-10 md:my-0">
-            <h1 className="max-w-md font-serif text-[clamp(2.75rem,4.8vw,4.25rem)] leading-[1.03] font-semibold tracking-[-0.025em] text-[var(--shell-ink)]">
-              Silid Aklatan
-            </h1>
-            <p className="mt-4 max-w-sm text-base leading-relaxed text-[var(--shell-muted)]">
-              Davao del Norte State College Learning Resource Center.
+      <main className="safe-top mx-auto flex w-full max-w-[27rem] flex-1 flex-col justify-center px-4 py-6 sm:px-6">
+        <div className="my-auto w-full space-y-6">
+          {/* Top Brand Title */}
+          <header className="text-center">
+            <div className="inline-flex items-center justify-center gap-2.5">
+              <BrandMark className="h-7 w-7 shrink-0 text-[var(--shell-forest)]" />
+              <h1 className="font-serif text-3xl leading-none font-semibold tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[2.25rem]">
+                Silid Aklatan
+              </h1>
+            </div>
+            <p className="mt-2 text-xs text-[var(--ink-secondary)] sm:text-sm">
+              Davao del Norte State College Learning Resource Center
             </p>
-          </div>
+          </header>
 
-          <dl className="flex flex-wrap items-baseline gap-x-7 gap-y-2 border-t border-[var(--shell-border)] pt-5 text-sm text-[var(--shell-muted)]">
-            <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-              <dt className="tabular font-semibold text-[var(--shell-ink)]">{MAX_HELD_BOOKS}</dt>
-              <dd>books max</dd>
+          {/* Centered Sign-In Container */}
+          <section
+            aria-labelledby="signin-heading"
+            className="surface-card p-6 sm:p-8"
+          >
+            <div className="text-center">
+              <h2
+                id="signin-heading"
+                className="font-serif text-xl leading-tight font-semibold tracking-tight text-[var(--ink-primary)] sm:text-2xl"
+              >
+                Sign in to the library
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)] sm:text-sm">
+                Use your{" "}
+                <span className="font-mono text-[12px] text-[var(--ink-primary)] sm:text-[13px]">
+                  @{ALLOWED_EMAIL_DOMAIN}
+                </span>{" "}
+                Google account.
+              </p>
             </div>
-            <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-              <dt className="tabular font-semibold text-[var(--shell-ink)]">
-                {DEFAULT_BORROW_DAYS}
-              </dt>
-              <dd>day borrow</dd>
-            </div>
-            <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-              <dt className="tabular font-semibold text-[var(--shell-ink)]">
-                {PICKUP_WINDOW_DAYS}
-              </dt>
-              <dd>day pickup</dd>
-            </div>
-          </dl>
-        </section>
-
-        {/* Right Alabaster Sign-In Surface */}
-        <section className="flex flex-col justify-center px-6 py-10 sm:px-10 lg:px-14">
-          <div className="surface-card mx-auto w-full max-w-[26rem] p-7 sm:p-9">
-            <h2 className="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight text-[var(--ink-primary)]">
-              Sign in
-            </h2>
-            <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-              Use your <span className="font-mono text-[13px]">@dnsc.edu.ph</span> Google account.
-            </p>
 
             {!configured ? (
               <div
                 role="alert"
-                className="mt-5 flex items-start gap-2.5 rounded-lg bg-[var(--status-borrowed-bg)] px-3.5 py-3 text-sm text-[var(--status-borrowed-ink)]"
+                className="mt-4 flex items-start gap-2.5 rounded-lg bg-[var(--status-borrowed-bg)] px-3.5 py-2.5 text-xs text-[var(--status-borrowed-ink)] sm:text-sm"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div>
@@ -181,14 +168,14 @@ export function SignInView({ notice }: SignInViewProps) {
             {authError ? (
               <div
                 role="alert"
-                className="mt-5 flex items-start gap-2.5 rounded-lg bg-[var(--status-danger-bg)] px-3.5 py-3 text-sm text-[var(--status-danger-ink)]"
+                className="mt-4 flex items-start gap-2.5 rounded-lg bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-ink)] sm:text-sm"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <p>{authError}</p>
               </div>
             ) : null}
 
-            <div className="mt-6">
+            <div className="mt-5">
               <button
                 type="button"
                 disabled={googleBusy || demoBusy}
@@ -200,102 +187,118 @@ export function SignInView({ notice }: SignInViewProps) {
                 </span>
                 {googleBusy ? "Redirecting to Google..." : "Continue with Google"}
               </button>
-              <p className="mt-3 text-xs text-[var(--ink-muted)]">
-                New students enter their Student ID once after signing in.
-              </p>
             </div>
 
             {env.enableDemoLogin ? (
-              <div className="mt-7 border-t border-[var(--seam-hairline)] pt-5">
-                <p className="text-xs font-medium text-[var(--status-borrowed-ink)]">
-                  Local demo sign-in (disabled in production)
-                </p>
-                <form
-                  onSubmit={handleDemoSubmit}
-                  aria-label="Development demo sign-in"
-                  className="mt-3.5 space-y-3.5"
+              <div className="mt-4 border-t border-[var(--seam-hairline)] pt-3.5">
+                <button
+                  type="button"
+                  aria-expanded={demoOpen}
+                  aria-controls="local-demo-form"
+                  onClick={() => setDemoOpen((prev) => !prev)}
+                  className="flex min-h-9 w-full items-center justify-between rounded-lg px-2 text-xs font-medium text-[var(--status-borrowed-ink)] transition-colors hover:bg-[var(--canvas-vellum)]"
                 >
-                  <div>
-                    <label
-                      htmlFor="demo-email"
-                      className="block text-sm font-medium text-[var(--ink-primary)]"
-                    >
-                      Email
-                    </label>
-                    <input
-                      id="demo-email"
-                      name="email"
-                      type="email"
-                      required
-                      autoComplete="username"
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      value={demoEmail}
-                      onChange={(e) => setDemoEmail(e.target.value)}
-                      placeholder="demo.student@dnsc.edu.ph"
-                      className="field-input mt-1"
-                    />
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="demo-password"
-                        className="block text-sm font-medium text-[var(--ink-primary)]"
-                      >
-                        Password
-                      </label>
-                      <button
-                        type="button"
-                        aria-pressed={showPassword}
-                        aria-label={showPassword ? "Hide password" : "Show password"}
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        {showPassword ? "Hide" : "Show"}
-                      </button>
-                    </div>
-                    <input
-                      id="demo-password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      required
-                      autoComplete="current-password"
-                      value={demoPassword}
-                      onChange={(e) => setDemoPassword(e.target.value)}
-                      className="field-input mt-1"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={demoBusy || googleBusy}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[var(--seam-strong)] bg-[var(--canvas-vellum)] px-4 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--panel-stone)] disabled:opacity-50"
+                  <span>Local demo sign-in (dev only)</span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${demoOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {demoOpen ? (
+                  <form
+                    id="local-demo-form"
+                    onSubmit={handleDemoSubmit}
+                    aria-label="Development demo sign-in"
+                    className="mt-3 space-y-3"
                   >
-                    {demoBusy ? "Signing in..." : "Sign in with demo account"}
-                  </button>
-                </form>
+                    <div>
+                      <label
+                        htmlFor="demo-email"
+                        className="block text-xs font-medium text-[var(--ink-primary)]"
+                      >
+                        Email
+                      </label>
+                      <input
+                        id="demo-email"
+                        name="email"
+                        type="email"
+                        required
+                        autoComplete="username"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={demoEmail}
+                        onChange={(e) => setDemoEmail(e.target.value)}
+                        placeholder="demo.student@dnsc.edu.ph"
+                        className="field-input mt-1"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <label
+                          htmlFor="demo-password"
+                          className="block text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          Password
+                        </label>
+                        <button
+                          type="button"
+                          aria-pressed={showPassword}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {showPassword ? "Hide" : "Show"}
+                        </button>
+                      </div>
+                      <input
+                        id="demo-password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        autoComplete="current-password"
+                        value={demoPassword}
+                        onChange={(e) => setDemoPassword(e.target.value)}
+                        className="field-input mt-1"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={demoBusy || googleBusy}
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[var(--seam-strong)] bg-[var(--canvas-vellum)] px-4 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--panel-stone)] disabled:opacity-50"
+                    >
+                      {demoBusy ? "Signing in..." : "Sign in with demo account"}
+                    </button>
+                  </form>
+                ) : null}
               </div>
             ) : null}
-          </div>
 
-          <p className="mx-auto mt-6 max-w-[26rem] text-center text-xs text-[var(--ink-muted)]">
-            Covers by{" "}
-            <a
-              href={OPEN_LIBRARY_BASE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline decoration-[var(--seam-strong)] underline-offset-2 transition-colors hover:text-[var(--ink-primary)]"
-            >
-              Open Library
-            </a>
-          </p>
-        </section>
+          </section>
+        </div>
       </main>
+
+      <footer className="safe-bottom shrink-0 px-4 pt-1 text-center text-xs text-[var(--ink-muted)]">
+        <span>Philippine Time (UTC+8)</span>
+        {" · "}
+        <span>
+          Covers by{" "}
+          <a
+            href={OPEN_LIBRARY_BASE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-[var(--seam-strong)] underline-offset-2 transition-colors hover:text-[var(--ink-primary)]"
+          >
+            Open Library
+          </a>
+        </span>
+      </footer>
     </div>
   );
 }

@@ -237,7 +237,7 @@ export function CatalogBrowser() {
   }
 
   const hasFilters = Boolean(urlQ || urlSubject || urlAvailableOnly);
-  const isStaff = profile?.role === "librarian" || profile?.role === "admin";
+  const isLibrarian = profile?.role === "librarian";
 
   return (
     <div className="space-y-5">
@@ -265,7 +265,7 @@ export function CatalogBrowser() {
             </Link>
           ) : null}
 
-          {isStaff ? (
+          {isLibrarian ? (
             <Link
               href="/staff/catalog"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--shell-forest)] px-3.5 text-xs font-semibold text-[var(--shell-ink)] transition-colors hover:bg-[var(--shell-forest-lift)]"

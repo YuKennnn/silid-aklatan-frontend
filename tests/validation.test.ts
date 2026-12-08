@@ -3,6 +3,7 @@ import {
   buildBookPatchPayload,
   cleanText,
   validateBookCreateForm,
+  validateChangeReason,
   validateChatMessage,
   validateDueDate,
   validateStudentId,
@@ -82,5 +83,11 @@ describe("validation helpers", () => {
     expect(validateChatMessage("   ")).not.toBeNull();
     expect(validateChatMessage("a".repeat(301))).not.toBeNull();
     expect(validateChatMessage("Books on marine aquaculture")).toBeNull();
+  });
+
+  it("enforces 3..200 char account change reason rule after whitespace collapse", () => {
+    expect(validateChangeReason("  ab  ")).not.toBeNull();
+    expect(validateChangeReason("a".repeat(201))).not.toBeNull();
+    expect(validateChangeReason("  Typo   at sign-up ")).toBeNull();
   });
 });

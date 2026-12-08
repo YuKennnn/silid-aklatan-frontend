@@ -56,12 +56,16 @@ export const WAITING_STATUSES: ReadonlySet<BorrowStatus> = new Set([
   "Ready for pickup",
 ]);
 
+export const USER_ROLES = ["student", "librarian", "admin"] as const;
+
 export const MAX_HELD_BOOKS = 3;
 export const COPIES_PER_BOOK = 5;
 export const DEFAULT_BORROW_DAYS = 7;
 export const MAX_DUE_DAYS = 30;
 export const PICKUP_WINDOW_DAYS = 2;
 export const MAX_TEXT_LENGTH = 300;
+export const MIN_CHANGE_REASON_LENGTH = 3;
+export const MAX_CHANGE_REASON_LENGTH = 200;
 export const CHAT_DAILY_LIMIT = 5;
 export const CHAT_PER_MINUTE_LIMIT = 3;
 export const DEFAULT_PAGE_SIZE = 20;

@@ -15,7 +15,8 @@ import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { BookCover } from "@/components/ui/BookCover";
 import { AvailabilityBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastRegion";
-import { useAuth } from "@/features/auth/AuthProvider";
+import { homeRouteForProfile, useAuth } from "@/features/auth/AuthProvider";
+import { getBook } from "@/lib/api/books";
 import { requestBook } from "@/lib/api/borrowing";
 import { getBookRecommendations } from "@/lib/api/chat";
 import { isApiError } from "@/lib/api/errors";
@@ -45,7 +46,7 @@ export function RecommenderView() {
 
   useEffect(() => {
     if (profile && profile.role !== "student") {
-      router.replace("/staff/desk");
+      router.replace(homeRouteForProfile(profile));
     }
   }, [profile, router]);
 
@@ -97,31 +98,35 @@ export function RecommenderView() {
     }
   }
 
-  async function handleQuickRequest(bookId: number, title: string) {
-    setRequestingBookId(bookId);
+  async function syncBookAvailability(bookId: number) {
     try {
-      await requestBook(bookId);
-      notifySuccess(`Borrow request submitted for "${title}".`);
+      const freshBook = await getBook(bookId);
       setResponse((prev) =>
         prev
           ? {
               ...prev,
               recommendations: prev.recommendations.map((rec) =>
-                rec.book.id === bookId
-                  ? {
-                      ...rec,
-                      book: {
-                        ...rec.book,
-                        copies_available: Math.max(rec.book.copies_available - 1, 0),
-                      },
-                    }
-                  : rec,
+                rec.book.id === bookId ? { ...rec, book: freshBook } : rec,
               ),
             }
           : prev,
       );
+    } catch {
+      // Keep existing card if follow-up refresh fails (e.g., book was retired).
+    }
+  }
+
+  async function handleQuickRequest(bookId: number, title: string) {
+    setRequestingBookId(bookId);
+    try {
+      await requestBook(bookId);
+      notifySuccess(`Borrow request submitted for "${title}".`);
+      await syncBookAvailability(bookId);
     } catch (error) {
       notifyError(error);
+      if (isApiError(error) && error.status === 409) {
+        await syncBookAvailability(bookId);
+      }
     } finally {
       setRequestingBookId(null);
     }

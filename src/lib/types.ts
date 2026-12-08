@@ -125,3 +125,41 @@ export interface ValidationIssue {
   loc: Array<string | number>;
   msg: string;
 }
+
+export interface AccountOut {
+  user_id: string;
+  email: string;
+  name: string | null;
+  role: UserRole;
+  student_id: string | null;
+  is_active: boolean;
+}
+
+export type AccountPage = PaginatedResponse<AccountOut>;
+
+export interface AccountSearchParams {
+  q?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export type ChangedField = "role" | "student_id";
+
+export interface ChangePerson {
+  user_id: string;
+  name: string | null;
+  email: string;
+}
+
+export interface ProfileChangeRecord {
+  id: number;
+  account: ChangePerson;
+  changed_by: ChangePerson;
+  field: ChangedField;
+  old_value: string | null;
+  new_value: string;
+  reason: string;
+  changed_at: string;
+}
+
+export type ChangePage = PaginatedResponse<ProfileChangeRecord>;

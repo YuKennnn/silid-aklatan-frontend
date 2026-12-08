@@ -1,4 +1,10 @@
-import { MAX_TEXT_LENGTH, SUBJECTS, type Subject } from "./constants";
+import {
+  MAX_CHANGE_REASON_LENGTH,
+  MAX_TEXT_LENGTH,
+  MIN_CHANGE_REASON_LENGTH,
+  SUBJECTS,
+  type Subject,
+} from "./constants";
 import { getDueDateBounds } from "./date";
 import type { Book, BookCreateInput, BookUpdateInput } from "./types";
 
@@ -104,6 +110,18 @@ export function buildBookPatchPayload(
 
 export function validateReason(value: string): string | null {
   return validateBookTextField("Reason", value);
+}
+
+/** Mirrors backend app/schemas/account.py ChangeReason (3..200 chars after clean_text). */
+export function validateChangeReason(value: string): string | null {
+  const cleaned = cleanText(value);
+  if (cleaned.length < MIN_CHANGE_REASON_LENGTH) {
+    return `Reason must be at least ${MIN_CHANGE_REASON_LENGTH} characters.`;
+  }
+  if (cleaned.length > MAX_CHANGE_REASON_LENGTH) {
+    return `Reason must be ${MAX_CHANGE_REASON_LENGTH} characters or fewer.`;
+  }
+  return null;
 }
 
 export function validateChatMessage(value: string): string | null {

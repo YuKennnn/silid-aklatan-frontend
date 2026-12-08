@@ -2,57 +2,74 @@
 
 import { AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ColdStartBanner } from "@/components/layout/ColdStartBanner";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { getSupabaseClient } from "@/lib/supabase";
 
 /**
  * OAuth PKCE landing route. Exchanges authorization code (if present), scrubs URL
- * parameters via router.replace so auth codes never linger in history, then delegates
+ * parameters immediately so auth codes never linger in history, then delegates
  * profile bootstrap and role routing to HomePage / AuthProvider.
  */
 export default function AuthCallbackPage() {
   const router = useRouter();
   const [errorText, setErrorText] = useState<string | null>(null);
+  const startedRef = useRef(false);
+  const mountedRef = useRef(false);
 
   useEffect(() => {
-    let cancelled = false;
+    mountedRef.current = true;
 
     async function finishSignIn() {
       const params = new URLSearchParams(window.location.search);
       const oauthError = params.get("error_description") || params.get("error");
+      const code = params.get("code");
+
+      // Scrub OAuth parameters from the URL bar and history immediately after reading.
+      if (window.location.search || window.location.hash) {
+        window.history.replaceState({}, "", "/auth/callback");
+      }
+
       if (oauthError) {
-        if (!cancelled) {
+        if (mountedRef.current) {
           setErrorText(oauthError);
         }
         return;
       }
 
-      const supabase = getSupabaseClient();
-      const code = params.get("code");
-      if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) {
-          // If Supabase SDK auto-exchanged the PKCE code on init, session will already exist.
-          const { data: sessionData } = await supabase.auth.getSession();
-          if (!sessionData.session) {
-            if (!cancelled) {
-              setErrorText(error.message);
+      try {
+        const supabase = getSupabaseClient();
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) {
+            const { data: sessionData } = await supabase.auth.getSession();
+            if (!sessionData.session) {
+              if (mountedRef.current) {
+                setErrorText(error.message);
+              }
+              return;
             }
-            return;
           }
         }
-      }
 
-      if (!cancelled) {
-        router.replace("/");
+        if (mountedRef.current) {
+          router.replace("/");
+        }
+      } catch {
+        if (mountedRef.current) {
+          setErrorText("Unable to complete sign-in. Please try again.");
+        }
       }
     }
 
-    void finishSignIn();
+    if (!startedRef.current) {
+      startedRef.current = true;
+      void finishSignIn();
+    }
+
     return () => {
-      cancelled = true;
+      mountedRef.current = false;
     };
   }, [router]);
 

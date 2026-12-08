@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { subscribeAuthEvents } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import { getMyProfile } from "@/lib/api/me";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -22,6 +23,8 @@ export type AuthStatus =
   | "forbidden"
   | "error";
 
+export type SignOutScope = "local" | "global";
+
 interface AuthContextValue {
   status: AuthStatus;
   session: Session | null;
@@ -29,7 +32,7 @@ interface AuthContextValue {
   errorMessage: string | null;
   refreshProfile: () => Promise<Profile | null>;
   setProfile: (profile: Profile) => void;
-  signOut: () => Promise<void>;
+  signOut: (scope?: SignOutScope) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -38,7 +41,10 @@ export function homeRouteForProfile(profile: Profile): string {
   if (profile.role === "student" && profile.needs_student_id) {
     return "/onboarding/student-id";
   }
-  if (profile.role === "librarian" || profile.role === "admin") {
+  if (profile.role === "admin") {
+    return "/staff/accounts";
+  }
+  if (profile.role === "librarian") {
     return "/staff/desk";
   }
   return "/catalog";
@@ -123,14 +129,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setErrorMessage(null);
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (scope: SignOutScope = "local") => {
     loadedUserIdRef.current = null;
-    await getSupabaseClient().auth.signOut().catch(() => {});
-    setSession(null);
-    setProfileState(null);
-    setErrorMessage(null);
-    setStatus("unauthenticated");
+    try {
+      await getSupabaseClient().auth.signOut({ scope });
+    } catch {
+      await getSupabaseClient().auth.signOut({ scope: "local" }).catch(() => {});
+    } finally {
+      setSession(null);
+      setProfileState(null);
+      setErrorMessage(null);
+      setStatus("unauthenticated");
+    }
   }, []);
+
+  useEffect(() => {
+    return subscribeAuthEvents((event) => {
+      if (event.type === "unauthorized") {
+        loadedUserIdRef.current = null;
+        void getSupabaseClient().auth.signOut({ scope: "local" }).catch(() => {});
+        setSession(null);
+        setProfileState(null);
+        setErrorMessage("Your session has expired. Please sign in again.");
+        setStatus("unauthenticated");
+        return;
+      }
+
+      if (event.type === "deactivated") {
+        loadedUserIdRef.current = null;
+        setProfileState(null);
+        setErrorMessage(event.detail);
+        setStatus("forbidden");
+        return;
+      }
+
+      if (event.type === "role_changed") {
+        void refreshProfile();
+      }
+    });
+  }, [refreshProfile]);
 
   useEffect(() => {
     let mounted = true;

@@ -14,6 +14,8 @@ export interface ApiFetchOptions {
   skipAuth?: boolean;
   /** Injectable token provider for unit tests. */
   getAccessToken?: () => Promise<string | null>;
+  /** Injectable token refresher for unit tests (used once on 401 before signing out). */
+  refreshAccessToken?: () => Promise<string | null>;
   /** Injectable fetch implementation for unit tests. */
   fetchImpl?: typeof fetch;
   /** Injectable base URL override for unit tests. */
@@ -25,14 +27,29 @@ export interface ApiResponse<T> {
   data: T;
 }
 
+export type AuthLifecycleEvent =
+  | { type: "unauthorized"; detail: string }
+  | { type: "deactivated"; detail: string }
+  | { type: "role_changed"; detail: string };
+
 type SlowStateListener = (isSlow: boolean) => void;
+type AuthEventListener = (event: AuthLifecycleEvent) => void;
+
 const slowListeners = new Set<SlowStateListener>();
+const authEventListeners = new Set<AuthEventListener>();
 let activeSlowRequests = 0;
+let inFlightTokenRefresh: Promise<string | null> | null = null;
 
 function notifySlowListeners() {
   const slow = activeSlowRequests > 0;
   for (const listener of slowListeners) {
     listener(slow);
+  }
+}
+
+function notifyAuthEvent(event: AuthLifecycleEvent) {
+  for (const listener of authEventListeners) {
+    listener(event);
   }
 }
 
@@ -45,16 +62,48 @@ export function subscribeSlowRequests(listener: SlowStateListener): () => void {
   };
 }
 
+/** Subscribe to mid-session 401 expiry and 403 account-deactivation events. */
+export function subscribeAuthEvents(listener: AuthEventListener): () => void {
+  authEventListeners.add(listener);
+  return () => {
+    authEventListeners.delete(listener);
+  };
+}
+
 async function defaultGetAccessToken(): Promise<string | null> {
   const supabase = getSupabaseClient();
   const { data } = await supabase.auth.getSession();
   return data.session?.access_token ?? null;
 }
 
+async function defaultRefreshAccessToken(): Promise<string | null> {
+  if (inFlightTokenRefresh) {
+    return inFlightTokenRefresh;
+  }
+
+  inFlightTokenRefresh = (async () => {
+    try {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase.auth.refreshSession();
+      if (error || !data.session?.access_token) {
+        return null;
+      }
+      return data.session.access_token;
+    } catch {
+      return null;
+    } finally {
+      inFlightTokenRefresh = null;
+    }
+  })();
+
+  return inFlightTokenRefresh;
+}
+
 /**
  * Single typed HTTP transport to the FastAPI backend.
  * - Sends Supabase access token via Authorization: Bearer (never cookies).
  * - Never logs access tokens, headers, or student IDs.
+ * - Retries once after refreshing session on 401; emits sign-out event if still unauthorized.
  * - Normalizes 401/403/404/409/422/429(Retry-After)/500/503 errors cleanly.
  */
 export async function apiRequestWithMeta<T>(
@@ -68,24 +117,31 @@ export async function apiRequestWithMeta<T>(
     timeoutMs = DEFAULT_TIMEOUT_MS,
     skipAuth = false,
     getAccessToken = defaultGetAccessToken,
+    refreshAccessToken = defaultRefreshAccessToken,
     fetchImpl = fetch,
     baseUrl = getPublicEnv().apiUrl,
   } = options;
 
-  const headers = new Headers();
-  headers.set("Accept", "application/json");
-
+  let currentToken: string | null = null;
   if (!skipAuth) {
-    const token = await getAccessToken();
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
-    }
+    currentToken = await getAccessToken();
   }
 
   let serializedBody: string | undefined;
   if (body !== undefined) {
-    headers.set("Content-Type", "application/json");
     serializedBody = JSON.stringify(body);
+  }
+
+  function buildHeaders(token: string | null): Headers {
+    const headers = new Headers();
+    headers.set("Accept", "application/json");
+    if (!skipAuth && token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+    if (serializedBody !== undefined) {
+      headers.set("Content-Type", "application/json");
+    }
+    return headers;
   }
 
   const controller = new AbortController();
@@ -112,10 +168,13 @@ export async function apiRequestWithMeta<T>(
     controller.abort();
   }, timeoutMs);
 
-  try {
+  async function execute(token: string | null): Promise<{
+    response: Response;
+    parsedBody: unknown;
+  }> {
     const response = await fetchImpl(`${baseUrl}${path}`, {
       method,
-      headers,
+      headers: buildHeaders(token),
       body: serializedBody,
       credentials: "omit",
       signal: controller.signal,
@@ -127,12 +186,40 @@ export async function apiRequestWithMeta<T>(
       parsedBody = await response.json().catch(() => null);
     }
 
+    return { response, parsedBody };
+  }
+
+  try {
+    let { response, parsedBody } = await execute(currentToken);
+
+    if (!skipAuth && response.status === 401) {
+      const refreshedToken = await refreshAccessToken();
+      if (refreshedToken && refreshedToken !== currentToken) {
+        ({ response, parsedBody } = await execute(refreshedToken));
+      }
+    }
+
     if (!response.ok) {
-      throw parseApiErrorResponse(
+      const apiError = parseApiErrorResponse(
         response.status,
         parsedBody,
         response.headers.get("Retry-After"),
       );
+
+      if (!skipAuth) {
+        if (apiError.status === 401) {
+          notifyAuthEvent({ type: "unauthorized", detail: apiError.detail });
+        } else if (apiError.status === 403) {
+          const lowered = apiError.detail.toLowerCase();
+          if (lowered.includes("not active")) {
+            notifyAuthEvent({ type: "deactivated", detail: apiError.detail });
+          } else if (lowered.includes("own role changed")) {
+            notifyAuthEvent({ type: "role_changed", detail: apiError.detail });
+          }
+        }
+      }
+
+      throw apiError;
     }
 
     return {

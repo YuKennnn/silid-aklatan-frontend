@@ -1,68 +1,115 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
 
   /* Institutional Shell — Deep Archival Pine */
-  --shell-forest: #0d221b;
-  --shell-forest-lift: #143127;
+  --rail-bg: light-dark(#0d221b, #08120e);
+  --shell-forest: light-dark(#0d221b, #1e4d3c);
+  --shell-forest-lift: light-dark(#143127, #27604c);
   --shell-subtle: rgb(255 255 255 / 0.07);
   --shell-active: rgb(255 255 255 / 0.13);
-  --shell-border: rgb(224 238 231 / 0.11);
+  --shell-border: rgb(224 238 231 / 0.12);
   --shell-ink: #f3f6f4;
   --shell-muted: #9eb6ab;
 
-  /* Reading Room Daylight Surfaces — Warm Alabaster Paper */
-  --canvas-vellum: #f6f4ef;
-  --plate-elevated: #fdfcf9;
-  --panel-stone: #ece8df;
-  --panel-stone-hover: #e3ded3;
+  /* Reading Room Surfaces — Warm Alabaster (Light) / Archival Pine-Charcoal (Dark) */
+  --canvas-vellum: light-dark(#f6f4ef, #0e1613);
+  --plate-elevated: light-dark(#fdfcf9, #15201b);
+  --panel-stone: light-dark(#ece8df, #1e2d27);
+  --panel-stone-hover: light-dark(#e3ded3, #273a32);
+  --table-head-bg: light-dark(#f1eee7, #1b2822);
+  --table-row-hover: light-dark(#f8f5ee, #1a2721);
+  --input-invalid-bg: light-dark(#fffbfa, #2a1816);
+  --selection-bg: light-dark(#d7e6dd, #234c3b);
+  --selection-ink: light-dark(#0d221b, #f3f6f4);
+  --scrollbar-thumb: light-dark(#c2baa8, #3d5248);
 
-  /* Typography Inks (WCAG AA+ on warm alabaster) */
-  --ink-primary: #141f1a;
-  --ink-secondary: #3f5048;
-  --ink-muted: #5a6b63;
+  /* Typography Inks (WCAG AA+ on light and dark surfaces) */
+  --ink-primary: light-dark(#141f1a, #eef4f0);
+  --ink-secondary: light-dark(#3f5048, #bccbc3);
+  --ink-muted: light-dark(#5a6b63, #96aba1);
 
   /* Borders & Quiet Dividers */
-  --seam-hairline: #dfd9cc;
-  --seam-strong: #b8b09f;
+  --seam-hairline: light-dark(#dfd9cc, #273831);
+  --seam-strong: light-dark(#b8b09f, #465d53);
 
   /* Primary Action — Terracotta Vermilion */
-  --accent-primary: #a63424;
-  --accent-hover: #8f2a1c;
-  --accent-active: #762115;
+  --accent-primary: light-dark(#a63424, #c44432);
+  --accent-hover: light-dark(#8f2a1c, #d65341);
+  --accent-active: light-dark(#762115, #ad3727);
   --accent-ink: #fdfcf9;
 
-  /* Soft Warm Elevations (declare border OR shadow once, never ghost cards) */
-  --shadow-card: 0 1px 2px rgb(16 34 27 / 0.05), 0 6px 20px -10px rgb(16 34 27 / 0.12);
-  --shadow-card-hover: 0 4px 10px -2px rgb(16 34 27 / 0.08), 0 18px 34px -16px rgb(16 34 27 / 0.18);
-  --shadow-book: 0 2px 6px rgb(13 34 27 / 0.14), 0 12px 24px -12px rgb(13 34 27 / 0.28);
-  --shadow-book-hover: 0 6px 14px -2px rgb(13 34 27 / 0.18), 0 22px 36px -14px rgb(13 34 27 / 0.34);
-  --shadow-dialog: 0 24px 64px -16px rgb(10 24 19 / 0.38);
+  /* Soft Elevations (declare border OR shadow once, never ghost cards) */
+  --shadow-card: light-dark(
+    0 1px 2px rgb(16 34 27 / 0.05),
+    0 1px 2px rgb(0 0 0 / 0.45)
+  );
+  --shadow-card-hover: light-dark(
+    0 4px 12px -2px rgb(16 34 27 / 0.12),
+    0 6px 20px -4px rgb(0 0 0 / 0.6)
+  );
+  --shadow-book: 0 2px 6px rgb(13 34 27 / 0.18), 0 12px 24px -12px rgb(13 34 27 / 0.34);
+  --shadow-book-hover: 0 6px 14px -2px rgb(13 34 27 / 0.24), 0 22px 36px -14px rgb(13 34 27 / 0.42);
+  --shadow-dialog: 0 24px 64px -16px rgb(5 12 9 / 0.56);
 
-  /* Semantic Status Pairs (muted archival pigments, >= 4.5:1 contrast) */
-  --status-available-ink: #145338;
-  --status-available-bg: #e6f2eb;
-  --status-available-dot: #1f7a53;
+  /* Semantic Status Pairs (muted archival pigments, >= 4.5:1 contrast in light & dark) */
+  --status-available-ink: light-dark(#145338, #8ee0b5);
+  --status-available-bg: light-dark(#e6f2eb, #142f23);
+  --status-available-dot: light-dark(#1f7a53, #4ec98c);
 
-  --status-requested-ink: #124572;
-  --status-requested-bg: #e7eff7;
-  --status-requested-dot: #2468a6;
+  --status-requested-ink: light-dark(#124572, #90c4f4);
+  --status-requested-bg: light-dark(#e7eff7, #15283a);
+  --status-requested-dot: light-dark(#2468a6, #5aa4e6);
 
-  --status-borrowed-ink: #754a0a;
-  --status-borrowed-bg: #f8efd9;
-  --status-borrowed-dot: #b57717;
+  --status-borrowed-ink: light-dark(#754a0a, #f2c879);
+  --status-borrowed-bg: light-dark(#f8efd9, #332612);
+  --status-borrowed-dot: light-dark(#b57717, #e5a93c);
 
-  --status-danger-ink: #8f2518;
-  --status-danger-bg: #faeae7;
-  --status-danger-dot: #c13928;
+  --status-danger-ink: light-dark(#8f2518, #f7a79c);
+  --status-danger-bg: light-dark(#faeae7, #3a1a17);
+  --status-danger-dot: light-dark(#c13928, #e86b5a);
 
-  --status-neutral-ink: #44534c;
-  --status-neutral-bg: #eae6dc;
-  --status-neutral-dot: #6b7b73;
+  --status-neutral-ink: light-dark(#44534c, #c2d1c9);
+  --status-neutral-bg: light-dark(#eae6dc, #23302a);
+  --status-neutral-dot: light-dark(#6b7b73, #8fa399);
 
-  --focus-ring: #0f4c81;
+  --focus-ring: light-dark(#0f4c81, #7cc0ff);
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Browser-local accessibility preference overrides */
+:root[data-text-size="large"] {
+  font-size: 112.5%;
+}
+
+:root[data-contrast="high"] {
+  --ink-secondary: light-dark(#1f2d26, #dce7e1);
+  --ink-muted: light-dark(#34443c, #c3d4cb);
+  --seam-hairline: light-dark(#8c8372, #5d786c);
+  --seam-strong: light-dark(#4a5751, #8fb0a1);
+}
+
+:root[data-contrast="high"] .surface-card,
+:root[data-contrast="high"] .ledger-table-region {
+  border: 1px solid var(--seam-hairline);
+}
+
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @theme inline {
@@ -81,9 +128,10 @@ html {
   background-color: var(--canvas-vellum);
   color: var(--ink-primary);
   font-family: var(--font-sans);
+  accent-color: var(--accent-primary);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  scrollbar-color: #c2baa8 transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
   scrollbar-width: thin;
 }
 
@@ -98,8 +146,8 @@ body {
 }
 
 ::selection {
-  background-color: #d7e6dd;
-  color: #0d221b;
+  background-color: var(--selection-bg);
+  color: var(--selection-ink);
 }
 
 h1,
@@ -140,12 +188,12 @@ a {
   white-space: nowrap !important;
 }
 
-/* Atmospheric forest panel for Sign-In (subtle architectural light, no neon) */
+/* Atmospheric forest panel for Sign-In and Rail (subtle architectural light, no neon) */
 .forest-canvas {
-  background-color: var(--shell-forest);
+  background-color: var(--rail-bg);
   background-image: radial-gradient(
     ellipse 85% 70% at 15% 10%,
-    rgb(34 84 65 / 0.42),
+    rgb(34 84 65 / 0.36),
     transparent 65%
   );
 }
@@ -154,7 +202,7 @@ a {
 dialog.archival-dialog {
   margin: auto;
   padding: 0;
-  border: 1px solid rgb(20 31 26 / 0.12);
+  border: 1px solid var(--seam-hairline);
   border-radius: 0.875rem;
   background: var(--plate-elevated);
   color: var(--ink-primary);
@@ -176,8 +224,9 @@ dialog.archival-dialog[open] {
     transition:
       opacity 180ms var(--ease-out-expo),
       transform 220ms var(--ease-out-expo),
-      display 180ms allow-discrete,
-      overlay 180ms allow-discrete;
+      display 180ms,
+      overlay 180ms;
+    transition-behavior: allow-discrete;
   }
 
   dialog.archival-dialog[open] {
@@ -197,10 +246,63 @@ dialog.archival-dialog:modal {
 }
 
 dialog.archival-dialog::backdrop {
-  background: rgb(11 26 20 / 0.52);
+  background: rgb(11 26 20 / 0.56);
   backdrop-filter: blur(3px);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+/* Native <dialog> mobile navigation drawer (top-layer, Escape + backdrop dismiss) */
+dialog.nav-drawer-dialog {
+  margin: 0;
+  margin-inline-end: auto;
+  padding: 0;
+  border: 0;
+  border-inline-end: 1px solid var(--shell-border);
+  width: min(19.5rem, 84dvw);
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: transparent;
+  color: var(--shell-ink);
+  overflow: hidden;
+  opacity: 0;
+}
+
+dialog.nav-drawer-dialog[open] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.nav-drawer-dialog {
+    transform: translateX(-100%);
+    transition:
+      opacity 180ms var(--ease-out-expo),
+      transform 220ms var(--ease-out-expo),
+      display 180ms,
+      overlay 180ms;
+    transition-behavior: allow-discrete;
+  }
+
+  dialog.nav-drawer-dialog[open] {
+    transform: translateX(0);
+  }
+
+  @starting-style {
+    dialog.nav-drawer-dialog[open] {
+      opacity: 0;
+      transform: translateX(-100%);
+    }
+  }
+}
+
+dialog.nav-drawer-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.nav-drawer-dialog::backdrop {
+  background: rgb(8 20 15 / 0.56);
+  backdrop-filter: blur(2px);
 }
 
 /* Unified form controls (>=1rem prevents mobile zoom, >=44px touch targets) */
@@ -226,7 +328,7 @@ dialog.archival-dialog::backdrop {
 .field-select {
   appearance: none;
   padding-inline-end: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%233f5048' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236e837a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.7rem center;
   background-size: 1rem 1rem;
@@ -238,7 +340,7 @@ dialog.archival-dialog::backdrop {
   min-block-size: 2.5rem;
   border-radius: 0.5rem;
   background-color: transparent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%233f5048' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236e837a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.65rem center;
   background-size: 1rem 1rem;
@@ -267,15 +369,15 @@ dialog.archival-dialog::backdrop {
 .field-select:focus-visible,
 .field-textarea:focus-visible {
   outline: none;
-  border-color: var(--shell-forest);
-  box-shadow: 0 0 0 3px rgb(15 76 129 / 0.18);
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px rgb(15 76 129 / 0.22);
 }
 
 .field-input[aria-invalid="true"],
 .field-select[aria-invalid="true"],
 .field-textarea[aria-invalid="true"] {
   border-color: var(--accent-primary);
-  background-color: #fffbfa;
+  background-color: var(--input-invalid-bg);
 }
 
 /* Tactile book shelf item lift (compositor-only properties) */
@@ -291,11 +393,26 @@ dialog.archival-dialog::backdrop {
       box-shadow 240ms var(--ease-out-expo);
   }
 
-  .group:hover .book-shelf-cover,
   .group:focus-visible .book-shelf-cover {
     transform: translateY(-4px);
     box-shadow: var(--shadow-book-hover);
   }
+
+  @media (hover: hover) {
+    .group:hover .book-shelf-cover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-book-hover);
+    }
+  }
+}
+
+/* Mobile notch / home-indicator safe-area padding */
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
 }
 
 /* Elevated book surface */
@@ -325,7 +442,7 @@ dialog.archival-dialog::backdrop {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background: #f1eee7;
+  background: var(--table-head-bg);
   border-bottom: 1px solid var(--seam-hairline);
   padding: 0.75rem 1rem;
   font-size: 0.75rem;
@@ -352,7 +469,7 @@ dialog.archival-dialog::backdrop {
 }
 
 .ledger-table tbody tr:hover {
-  background-color: #f8f5ee;
+  background-color: var(--table-row-hover);
 }
 
 /* Subtle shimmer skeleton respecting reduced motion */
@@ -380,9 +497,15 @@ dialog.archival-dialog::backdrop {
 @media (forced-colors: active) {
   .surface-card,
   .ledger-table-region,
-  dialog.archival-dialog {
+  dialog.archival-dialog,
+  dialog.nav-drawer-dialog {
     border: 1px solid CanvasText;
     box-shadow: none;
+  }
+
+  nav a[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 
   .field-input:focus-visible,

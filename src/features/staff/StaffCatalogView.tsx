@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Pagination } from "@/components/ui/Pagination";
 import { AvailabilityBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastRegion";
+import { useAuth } from "@/features/auth/AuthProvider";
 import { restoreBook, retireBook, searchBooks } from "@/lib/api/books";
 import { isApiError } from "@/lib/api/errors";
 import {
@@ -28,6 +29,8 @@ import type { Book, BookPage } from "@/lib/types";
 import { BookFormDialog } from "./BookFormDialog";
 
 export function StaffCatalogView() {
+  const { profile } = useAuth();
+  const isLibrarian = profile?.role === "librarian";
   const searchParams = useSearchParams();
   const initialQ = searchParams.get("q") || "";
   const { notifySuccess, notifyError } = useToast();
@@ -133,10 +136,15 @@ export function StaffCatalogView() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-baseline gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="font-serif text-3xl leading-none font-semibold tracking-tight text-[var(--ink-primary)]">
-            Manage Catalog
+            {isLibrarian ? "Manage Catalog" : "Catalog Inventory"}
           </h1>
+          {!isLibrarian ? (
+            <span className="inline-flex items-center rounded-full bg-[var(--panel-stone)] px-2.5 py-0.5 text-xs font-semibold text-[var(--ink-secondary)]">
+              Read-only
+            </span>
+          ) : null}
           {result ? (
             <p className="tabular text-sm text-[var(--ink-muted)]" role="status">
               {result.total} {result.total === 1 ? "title" : "titles"}
@@ -144,17 +152,19 @@ export function StaffCatalogView() {
           ) : null}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditingBook(null);
-            setFormOpen(true);
-          }}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)]"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add book
-        </button>
+        {isLibrarian ? (
+          <button
+            type="button"
+            onClick={() => {
+              setEditingBook(null);
+              setFormOpen(true);
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 text-sm font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add book
+          </button>
+        ) : null}
       </div>
 
       <search>
@@ -276,7 +286,7 @@ export function StaffCatalogView() {
                   <th scope="col">Title &amp; Author</th>
                   <th scope="col">Subject</th>
                   <th scope="col">Availability</th>
-                  <th scope="col">Actions</th>
+                  {isLibrarian ? <th scope="col">Actions</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -306,44 +316,46 @@ export function StaffCatalogView() {
                           isRetired={book.is_retired}
                         />
                       </td>
-                      <td className="whitespace-nowrap">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingBook(book);
-                              setFormOpen(true);
-                            }}
-                            aria-label={`Edit ${book.title}`}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--panel-stone)] px-2.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--panel-stone-hover)]"
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            Edit
-                          </button>
-                          {book.is_retired ? (
+                      {isLibrarian ? (
+                        <td className="whitespace-nowrap">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
-                              disabled={isRestoring}
-                              onClick={() => void handleRestore(book)}
-                              aria-label={`Restore ${book.title}`}
-                              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-available-bg)] px-2.5 text-xs font-semibold text-[var(--status-available-ink)] transition-opacity hover:opacity-85 disabled:opacity-50"
+                              onClick={() => {
+                                setEditingBook(book);
+                                setFormOpen(true);
+                              }}
+                              aria-label={`Edit ${book.title}`}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--panel-stone)] px-2.5 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--panel-stone-hover)]"
                             >
-                              <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-                              {isRestoring ? "..." : "Restore"}
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              Edit
                             </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setRetireTarget(book)}
-                              aria-label={`Retire ${book.title}`}
-                              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-danger-bg)] px-2.5 text-xs font-semibold text-[var(--status-danger-ink)] transition-opacity hover:opacity-85"
-                            >
-                              <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                              Retire
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                            {book.is_retired ? (
+                              <button
+                                type="button"
+                                disabled={isRestoring}
+                                onClick={() => void handleRestore(book)}
+                                aria-label={`Restore ${book.title}`}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-available-bg)] px-2.5 text-xs font-semibold text-[var(--status-available-ink)] transition-opacity hover:opacity-85 disabled:opacity-50"
+                              >
+                                <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                                {isRestoring ? "..." : "Restore"}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setRetireTarget(book)}
+                                aria-label={`Retire ${book.title}`}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-danger-bg)] px-2.5 text-xs font-semibold text-[var(--status-danger-ink)] transition-opacity hover:opacity-85"
+                              >
+                                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                                Retire
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}
@@ -361,37 +373,41 @@ export function StaffCatalogView() {
         </>
       ) : null}
 
-      <BookFormDialog
-        open={formOpen}
-        editingBook={editingBook}
-        onClose={() => setFormOpen(false)}
-        onSaved={triggerReload}
-      />
+      {isLibrarian ? (
+        <>
+          <BookFormDialog
+            open={formOpen}
+            editingBook={editingBook}
+            onClose={() => setFormOpen(false)}
+            onSaved={triggerReload}
+          />
 
-      <ConfirmDialog
-        open={retireTarget !== null}
-        title="Retire this book?"
-        description="Retiring hides this book from students and rejects waiting requests ('Requested' and 'Ready for pickup') with the reason 'Book retired'. Currently borrowed copies stay due until returned."
-        confirmLabel="Retire book"
-        cancelLabel="Cancel"
-        variant="danger"
-        isLoading={retiring}
-        details={
-          retireTarget ? (
-            <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
-              <p className="font-serif font-semibold text-[var(--ink-primary)]">
-                {retireTarget.title}
-              </p>
-              <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                {retireTarget.author} ·{" "}
-                <span className="tabular font-mono">#{retireTarget.id}</span>
-              </p>
-            </div>
-          ) : null
-        }
-        onConfirm={() => void handleConfirmRetire()}
-        onClose={() => setRetireTarget(null)}
-      />
+          <ConfirmDialog
+            open={retireTarget !== null}
+            title="Retire this book?"
+            description="Retiring hides this book from students and rejects waiting requests ('Requested' and 'Ready for pickup') with the reason 'Book retired'. Currently borrowed copies stay due until returned."
+            confirmLabel="Retire book"
+            cancelLabel="Cancel"
+            variant="danger"
+            isLoading={retiring}
+            details={
+              retireTarget ? (
+                <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
+                  <p className="font-serif font-semibold text-[var(--ink-primary)]">
+                    {retireTarget.title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                    {retireTarget.author} ·{" "}
+                    <span className="tabular font-mono">#{retireTarget.id}</span>
+                  </p>
+                </div>
+              ) : null
+            }
+            onConfirm={() => void handleConfirmRetire()}
+            onClose={() => setRetireTarget(null)}
+          />
+        </>
+      ) : null}
     </div>
   );
 }
