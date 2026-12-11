@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookCover } from "@/components/ui/BookCover";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AvailabilityBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastRegion";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -38,6 +39,7 @@ export function BookDetailView({ bookId }: BookDetailViewProps) {
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [requesting, setRequesting] = useState(false);
 
   const isStudent = profile?.role === "student";
@@ -76,14 +78,16 @@ export function BookDetailView({ bookId }: BookDetailViewProps) {
   const hasOverdue = activeBorrowings.some((record) => record.is_overdue);
   const atLimit = activeBorrowings.length >= MAX_HELD_BOOKS;
 
-  async function handleRequestBook() {
+  async function handleConfirmRequest() {
     if (!book) return;
     setRequesting(true);
     try {
       await requestBook(book.id);
+      setConfirmOpen(false);
       notifySuccess(`Borrow request submitted for "${book.title}".`);
       setReloadTick((n) => n + 1);
     } catch (error) {
+      setConfirmOpen(false);
       notifyError(error);
       setReloadTick((n) => n + 1);
     } finally {
@@ -236,15 +240,13 @@ export function BookDetailView({ bookId }: BookDetailViewProps) {
                         <button
                           type="button"
                           disabled={requesting || book.copies_available === 0}
-                          onClick={() => void handleRequestBook()}
+                          onClick={() => setConfirmOpen(true)}
                           className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[var(--accent-primary)] px-6 text-sm font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <BookMarked className="h-4 w-4" aria-hidden="true" />
-                          {requesting
-                            ? "Requesting..."
-                            : book.copies_available === 0
-                              ? "No copies available"
-                              : "Request to Borrow"}
+                          {book.copies_available === 0
+                            ? "No copies available"
+                            : "Request to Borrow"}
                         </button>
                         <span className="tabular font-mono text-xs text-[var(--ink-muted)]">
                           {activeBorrowings.length}/{MAX_HELD_BOOKS} held
@@ -280,6 +282,27 @@ export function BookDetailView({ bookId }: BookDetailViewProps) {
           </div>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmOpen && book !== null}
+        title="Request to borrow this book?"
+        description={`Uses 1 of your ${MAX_HELD_BOOKS} active borrow slots. Standard period is ${DEFAULT_BORROW_DAYS} days with a ${PICKUP_WINDOW_DAYS}-day pickup window once ready.`}
+        confirmLabel="Confirm request"
+        loadingLabel="Requesting..."
+        cancelLabel="Cancel"
+        variant="primary"
+        isLoading={requesting}
+        details={
+          book ? (
+            <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
+              <p className="font-serif font-semibold text-[var(--ink-primary)]">{book.title}</p>
+              <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">{book.author}</p>
+            </div>
+          ) : null
+        }
+        onConfirm={() => void handleConfirmRequest()}
+        onClose={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }

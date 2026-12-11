@@ -22,6 +22,8 @@ export function StudentIdForm() {
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const normalized = normalizeStudentId(studentId);
@@ -78,7 +80,7 @@ export function StudentIdForm() {
           </div>
           <button
             type="button"
-            onClick={() => void signOut()}
+            onClick={() => setSignOutConfirmOpen(true)}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[var(--shell-muted)] transition-colors hover:bg-[var(--shell-subtle)] hover:text-[var(--shell-ink)]"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -187,6 +189,7 @@ export function StudentIdForm() {
         title="Save this Student ID?"
         description="Once saved, it is permanently linked to your account. Contact a librarian or administrator if a correction is ever needed."
         confirmLabel="Save permanently"
+        loadingLabel="Saving..."
         cancelLabel="Edit"
         variant="danger"
         isLoading={submitting}
@@ -199,6 +202,27 @@ export function StudentIdForm() {
         }
         onConfirm={() => void handleConfirmedSave()}
         onClose={() => setConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        title="Sign out of Silid Aklatan?"
+        description="Your Student ID has not been saved yet. You can enter it next time you sign in."
+        confirmLabel="Sign out"
+        loadingLabel="Signing out..."
+        cancelLabel="Stay signed in"
+        variant="danger"
+        isLoading={signingOut}
+        onConfirm={async () => {
+          setSigningOut(true);
+          try {
+            await signOut();
+            setSignOutConfirmOpen(false);
+          } finally {
+            setSigningOut(false);
+          }
+        }}
+        onClose={() => setSignOutConfirmOpen(false)}
       />
     </div>
   );

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { BookCover } from "@/components/ui/BookCover";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AvailabilityBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/ToastRegion";
 import { homeRouteForProfile, useAuth } from "@/features/auth/AuthProvider";
@@ -20,8 +21,8 @@ import { getBook } from "@/lib/api/books";
 import { requestBook } from "@/lib/api/borrowing";
 import { getBookRecommendations } from "@/lib/api/chat";
 import { isApiError } from "@/lib/api/errors";
-import { CHAT_DAILY_LIMIT, MAX_TEXT_LENGTH } from "@/lib/constants";
-import type { ChatResponse } from "@/lib/types";
+import { CHAT_DAILY_LIMIT, MAX_HELD_BOOKS, MAX_TEXT_LENGTH } from "@/lib/constants";
+import type { Book, ChatResponse } from "@/lib/types";
 import { validateChatMessage } from "@/lib/validation";
 
 const TOPIC_CHIPS: { label: string; prompt: string }[] = [
@@ -42,7 +43,8 @@ export function RecommenderView() {
   const [response, setResponse] = useState<ChatResponse | null>(null);
   const [lastPrompt, setLastPrompt] = useState<string | null>(null);
   const [serviceNotice, setServiceNotice] = useState<string | null>(null);
-  const [requestingBookId, setRequestingBookId] = useState<number | null>(null);
+  const [borrowTarget, setBorrowTarget] = useState<Book | null>(null);
+  const [requesting, setRequesting] = useState(false);
 
   useEffect(() => {
     if (profile && profile.role !== "student") {
@@ -116,19 +118,24 @@ export function RecommenderView() {
     }
   }
 
-  async function handleQuickRequest(bookId: number, title: string) {
-    setRequestingBookId(bookId);
+  async function handleConfirmQuickRequest() {
+    if (!borrowTarget) return;
+    const bookId = borrowTarget.id;
+    const title = borrowTarget.title;
+    setRequesting(true);
     try {
       await requestBook(bookId);
+      setBorrowTarget(null);
       notifySuccess(`Borrow request submitted for "${title}".`);
       await syncBookAvailability(bookId);
     } catch (error) {
+      setBorrowTarget(null);
       notifyError(error);
       if (isApiError(error) && error.status === 409) {
         await syncBookAvailability(bookId);
       }
     } finally {
-      setRequestingBookId(null);
+      setRequesting(false);
     }
   }
 
@@ -330,18 +337,12 @@ export function RecommenderView() {
                         {!profile.needs_student_id ? (
                           <button
                             type="button"
-                            disabled={
-                              book.copies_available === 0 || requestingBookId === book.id
-                            }
-                            onClick={() => void handleQuickRequest(book.id, book.title)}
+                            disabled={book.copies_available === 0}
+                            onClick={() => setBorrowTarget(book)}
                             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
                           >
                             <BookMarked className="h-3.5 w-3.5" aria-hidden="true" />
-                            {requestingBookId === book.id
-                              ? "Requesting..."
-                              : book.copies_available === 0
-                                ? "Unavailable"
-                                : "Request to Borrow"}
+                            {book.copies_available === 0 ? "Unavailable" : "Request to Borrow"}
                           </button>
                         ) : (
                           <Link
@@ -367,6 +368,29 @@ export function RecommenderView() {
           )}
         </section>
       ) : null}
+
+      <ConfirmDialog
+        open={borrowTarget !== null}
+        title="Request to borrow this book?"
+        description={`Uses 1 of your ${MAX_HELD_BOOKS} active borrow slots.`}
+        confirmLabel="Confirm request"
+        loadingLabel="Requesting..."
+        cancelLabel="Cancel"
+        variant="primary"
+        isLoading={requesting}
+        details={
+          borrowTarget ? (
+            <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
+              <p className="font-serif font-semibold text-[var(--ink-primary)]">
+                {borrowTarget.title}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">{borrowTarget.author}</p>
+            </div>
+          ) : null
+        }
+        onConfirm={() => void handleConfirmQuickRequest()}
+        onClose={() => setBorrowTarget(null)}
+      />
     </div>
   );
 }

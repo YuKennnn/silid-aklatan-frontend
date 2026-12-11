@@ -49,7 +49,8 @@ export function StaffCatalogView() {
   const [editingBook, setEditingBook] = useState<Book | null>(null);
   const [retireTarget, setRetireTarget] = useState<Book | null>(null);
   const [retiring, setRetiring] = useState(false);
-  const [restoringId, setRestoringId] = useState<number | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<Book | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   const requestKey = `${appliedQ}|${subject}|${page}|${reloadTick}`;
   const loading = loadedKey !== requestKey;
@@ -120,16 +121,18 @@ export function StaffCatalogView() {
     }
   }
 
-  async function handleRestore(book: Book) {
-    setRestoringId(book.id);
+  async function handleConfirmRestore() {
+    if (!restoreTarget) return;
+    setRestoring(true);
     try {
-      await restoreBook(book.id);
-      notifySuccess(`Restored "${book.title}" to the active catalog.`);
+      await restoreBook(restoreTarget.id);
+      notifySuccess(`Restored "${restoreTarget.title}" to the active catalog.`);
+      setRestoreTarget(null);
       setReloadTick((n) => n + 1);
     } catch (error) {
       notifyError(error);
     } finally {
-      setRestoringId(null);
+      setRestoring(false);
     }
   }
 
@@ -290,9 +293,7 @@ export function StaffCatalogView() {
                 </tr>
               </thead>
               <tbody>
-                {result.items.map((book) => {
-                  const isRestoring = restoringId === book.id;
-                  return (
+                {result.items.map((book) => (
                     <tr key={book.id} className={book.is_retired ? "opacity-70" : undefined}>
                       <th
                         scope="row"
@@ -334,13 +335,12 @@ export function StaffCatalogView() {
                             {book.is_retired ? (
                               <button
                                 type="button"
-                                disabled={isRestoring}
-                                onClick={() => void handleRestore(book)}
+                                onClick={() => setRestoreTarget(book)}
                                 aria-label={`Restore ${book.title}`}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-available-bg)] px-2.5 text-xs font-semibold text-[var(--status-available-ink)] transition-opacity hover:opacity-85 disabled:opacity-50"
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-available-bg)] px-2.5 text-xs font-semibold text-[var(--status-available-ink)] transition-opacity hover:opacity-85"
                               >
                                 <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-                                {isRestoring ? "..." : "Restore"}
+                                Restore
                               </button>
                             ) : (
                               <button
@@ -357,8 +357,7 @@ export function StaffCatalogView() {
                         </td>
                       ) : null}
                     </tr>
-                  );
-                })}
+                ))}
               </tbody>
             </table>
           </div>
@@ -387,6 +386,7 @@ export function StaffCatalogView() {
             title="Retire this book?"
             description="Retiring hides this book from students and rejects waiting requests ('Requested' and 'Ready for pickup') with the reason 'Book retired'. Currently borrowed copies stay due until returned."
             confirmLabel="Retire book"
+            loadingLabel="Retiring..."
             cancelLabel="Cancel"
             variant="danger"
             isLoading={retiring}
@@ -405,6 +405,32 @@ export function StaffCatalogView() {
             }
             onConfirm={() => void handleConfirmRetire()}
             onClose={() => setRetireTarget(null)}
+          />
+
+          <ConfirmDialog
+            open={restoreTarget !== null}
+            title="Restore this book?"
+            description="Restoring makes this title visible and borrowable to students again."
+            confirmLabel="Restore book"
+            loadingLabel="Restoring..."
+            cancelLabel="Cancel"
+            variant="primary"
+            isLoading={restoring}
+            details={
+              restoreTarget ? (
+                <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
+                  <p className="font-serif font-semibold text-[var(--ink-primary)]">
+                    {restoreTarget.title}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                    {restoreTarget.author} ·{" "}
+                    <span className="tabular font-mono">#{restoreTarget.id}</span>
+                  </p>
+                </div>
+              ) : null
+            }
+            onConfirm={() => void handleConfirmRestore()}
+            onClose={() => setRestoreTarget(null)}
           />
         </>
       ) : null}

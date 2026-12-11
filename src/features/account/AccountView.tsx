@@ -31,6 +31,7 @@ export function AccountView() {
   const { notifySuccess, notifyError } = useToast();
 
   const [syncingProfile, setSyncingProfile] = useState(false);
+  const [localConfirmOpen, setLocalConfirmOpen] = useState(false);
   const [signingOutLocal, setSigningOutLocal] = useState(false);
   const [globalConfirmOpen, setGlobalConfirmOpen] = useState(false);
   const [signingOutGlobal, setSigningOutGlobal] = useState(false);
@@ -73,6 +74,7 @@ export function AccountView() {
       await signOut("local");
     } finally {
       setSigningOutLocal(false);
+      setLocalConfirmOpen(false);
     }
   }
 
@@ -248,11 +250,11 @@ export function AccountView() {
           <button
             type="button"
             disabled={signingOutLocal || signingOutGlobal}
-            onClick={() => void handleSignOutLocal()}
+            onClick={() => setLocalConfirmOpen(true)}
             className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--seam-strong)] bg-[var(--plate-elevated)] px-4 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--panel-stone)] disabled:opacity-50"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
-            {signingOutLocal ? "Signing out..." : "Sign out this device"}
+            Sign out this device
           </button>
 
           <button
@@ -311,10 +313,24 @@ export function AccountView() {
       </section>
 
       <ConfirmDialog
+        open={localConfirmOpen}
+        title="Sign out of this device?"
+        description="You will need to sign in again with your @dnsc.edu.ph Google account on this browser."
+        confirmLabel="Sign out"
+        loadingLabel="Signing out..."
+        cancelLabel="Stay signed in"
+        variant="danger"
+        isLoading={signingOutLocal}
+        onConfirm={() => void handleSignOutLocal()}
+        onClose={() => setLocalConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
         open={globalConfirmOpen}
         title="Sign out of all devices?"
         description="This revokes your active Silid Aklatan sessions on this browser and any other device where you signed in. You will need to sign in with Google again."
         confirmLabel="Sign out all devices"
+        loadingLabel="Signing out..."
         cancelLabel="Cancel"
         variant="danger"
         isLoading={signingOutGlobal}

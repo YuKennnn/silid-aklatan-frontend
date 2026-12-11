@@ -12,7 +12,8 @@ import {
   Type,
 } from "lucide-react";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/ToastRegion";
 import { useAuth } from "@/features/auth/AuthProvider";
 import {
@@ -134,6 +135,7 @@ function OptionGroup<T extends string>({
 export function SettingsView() {
   const { profile } = useAuth();
   const { notifyInfo } = useToast();
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   const prefs = useSyncExternalStore(
     subscribePreferences,
@@ -154,8 +156,9 @@ export function SettingsView() {
     savePreferences({ ...prefs, ...patch });
   }
 
-  function handleReset() {
+  function handleConfirmReset() {
     resetPreferences();
+    setResetConfirmOpen(false);
     notifyInfo("Display and accessibility settings reset to defaults.");
   }
 
@@ -240,7 +243,7 @@ export function SettingsView() {
         <button
           type="button"
           disabled={atDefaults}
-          onClick={handleReset}
+          onClick={() => setResetConfirmOpen(true)}
           className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--seam-strong)] bg-[var(--plate-elevated)] px-3.5 text-sm font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--panel-stone)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -346,6 +349,17 @@ export function SettingsView() {
           </Link>
         </div>
       </section>
+
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        title="Reset settings to defaults?"
+        description="Restores light theme, standard text size, system motion, and standard contrast on this browser."
+        confirmLabel="Reset defaults"
+        cancelLabel="Keep current"
+        variant="primary"
+        onConfirm={handleConfirmReset}
+        onClose={() => setResetConfirmOpen(false)}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookCover } from "@/components/ui/BookCover";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Pagination } from "@/components/ui/Pagination";
 import { OverdueBadge, StatusBadge } from "@/components/ui/StatusBadge";
@@ -14,7 +15,7 @@ import { cancelBorrowRequest, getMyBorrowings } from "@/lib/api/borrowing";
 import { isApiError } from "@/lib/api/errors";
 import { DEFAULT_PAGE_SIZE, MAX_HELD_BOOKS, WAITING_STATUSES } from "@/lib/constants";
 import { formatManilaDateTime } from "@/lib/date";
-import type { BorrowPage } from "@/lib/types";
+import type { BorrowPage, BorrowRecord } from "@/lib/types";
 
 type BorrowTab = "active" | "history";
 
@@ -31,7 +32,8 @@ export function StudentBorrowingsView() {
   const [hasOverdue, setHasOverdue] = useState<boolean>(false);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<BorrowRecord | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const isStudent = profile?.role === "student";
   const requestKey = `${tab}|${page}|${reloadTick}`;
@@ -74,17 +76,20 @@ export function StudentBorrowingsView() {
     };
   }, [isStudent, tab, page, requestKey]);
 
-  async function handleCancel(recordId: number, bookTitle: string) {
-    setCancellingId(recordId);
+  async function handleConfirmCancel() {
+    if (!cancelTarget) return;
+    setCancelling(true);
     try {
-      await cancelBorrowRequest(recordId);
-      notifySuccess(`Cancelled request for "${bookTitle}".`);
+      await cancelBorrowRequest(cancelTarget.id);
+      notifySuccess(`Cancelled request for "${cancelTarget.book.title}".`);
+      setCancelTarget(null);
       setReloadTick((n) => n + 1);
     } catch (error) {
       notifyError(error);
+      setCancelTarget(null);
       setReloadTick((n) => n + 1);
     } finally {
-      setCancellingId(null);
+      setCancelling(false);
     }
   }
 
@@ -236,7 +241,6 @@ export function StudentBorrowingsView() {
           <ul className="surface-card divide-y divide-[var(--seam-hairline)] overflow-hidden">
             {data.items.map((record) => {
               const canCancel = WAITING_STATUSES.has(record.status);
-              const isCancelling = cancellingId === record.id;
 
               return (
                 <li key={record.id} className="p-4 sm:p-5">
@@ -335,12 +339,11 @@ export function StudentBorrowingsView() {
                       <div className="shrink-0">
                         <button
                           type="button"
-                          disabled={isCancelling}
-                          onClick={() => void handleCancel(record.id, record.book.title)}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--status-danger-bg)] px-3 text-xs font-semibold text-[var(--status-danger-ink)] transition-opacity hover:opacity-85 disabled:opacity-50"
+                          onClick={() => setCancelTarget(record)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--status-danger-bg)] px-3 text-xs font-semibold text-[var(--status-danger-ink)] transition-opacity hover:opacity-85"
                         >
                           <X className="h-3.5 w-3.5" aria-hidden="true" />
-                          {isCancelling ? "Cancelling..." : "Cancel"}
+                          Cancel
                         </button>
                       </div>
                     ) : null}
@@ -359,6 +362,32 @@ export function StudentBorrowingsView() {
           />
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={cancelTarget !== null}
+        title="Cancel borrow request?"
+        description="This releases your hold immediately. Copies are not guaranteed if you request again later."
+        confirmLabel="Cancel request"
+        loadingLabel="Cancelling..."
+        cancelLabel="Keep request"
+        variant="danger"
+        isLoading={cancelling}
+        details={
+          cancelTarget ? (
+            <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
+              <p className="font-serif font-semibold text-[var(--ink-primary)]">
+                {cancelTarget.book.title}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                {cancelTarget.book.author} ·{" "}
+                <span className="tabular font-mono">#{cancelTarget.id}</span>
+              </p>
+            </div>
+          ) : null
+        }
+        onConfirm={() => void handleConfirmCancel()}
+        onClose={() => setCancelTarget(null)}
+      />
     </div>
   );
 }

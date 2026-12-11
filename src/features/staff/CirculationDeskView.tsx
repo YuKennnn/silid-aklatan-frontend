@@ -48,7 +48,8 @@ export function CirculationDeskView() {
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  const [busyRecordId, setBusyRecordId] = useState<number | null>(null);
+  const [readyTarget, setReadyTarget] = useState<StaffBorrowRecord | null>(null);
+  const [markingReady, setMarkingReady] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<StaffBorrowRecord | null>(null);
   const [handoverTarget, setHandoverTarget] = useState<StaffBorrowRecord | null>(null);
   const [returnTarget, setReturnTarget] = useState<StaffBorrowRecord | null>(null);
@@ -125,19 +126,22 @@ export function CirculationDeskView() {
     };
   }, [reloadTick]);
 
-  async function handleMarkReady(record: StaffBorrowRecord) {
-    setBusyRecordId(record.id);
+  async function handleConfirmMarkReady() {
+    if (!readyTarget) return;
+    setMarkingReady(true);
     try {
-      await markBorrowReady(record.id);
-      notifySuccess(`Marked "${record.book.title}" ready for pickup.`);
+      await markBorrowReady(readyTarget.id);
+      notifySuccess(`Marked "${readyTarget.book.title}" ready for pickup.`);
+      setReadyTarget(null);
       setReloadTick((n) => n + 1);
     } catch (error) {
       notifyError(error);
       if (isApiError(error) && error.status === 409) {
+        setReadyTarget(null);
         setReloadTick((n) => n + 1);
       }
     } finally {
-      setBusyRecordId(null);
+      setMarkingReady(false);
     }
   }
 
@@ -297,9 +301,7 @@ export function CirculationDeskView() {
                 </tr>
               </thead>
               <tbody>
-                {pageData.items.map((record) => {
-                  const isBusy = busyRecordId === record.id;
-                  return (
+                {pageData.items.map((record) => (
                     <tr key={record.id}>
                       <th
                         scope="row"
@@ -367,12 +369,11 @@ export function CirculationDeskView() {
                             {activeStatus === "Requested" ? (
                               <button
                                 type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleMarkReady(record)}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-available-bg)] px-2.5 text-xs font-semibold text-[var(--status-available-ink)] transition-opacity hover:opacity-85 disabled:opacity-50"
+                                onClick={() => setReadyTarget(record)}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-available-bg)] px-2.5 text-xs font-semibold text-[var(--status-available-ink)] transition-opacity hover:opacity-85"
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                {isBusy ? "..." : "Mark Ready"}
+                                Mark Ready
                               </button>
                             ) : null}
 
@@ -380,18 +381,16 @@ export function CirculationDeskView() {
                               <>
                                 <button
                                   type="button"
-                                  disabled={isBusy}
                                   onClick={() => setHandoverTarget(record)}
-                                  className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--shell-forest)] px-2.5 text-xs font-semibold text-[var(--shell-ink)] transition-colors hover:bg-[var(--shell-forest-lift)] disabled:opacity-50"
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--shell-forest)] px-2.5 text-xs font-semibold text-[var(--shell-ink)] transition-colors hover:bg-[var(--shell-forest-lift)]"
                                 >
                                   <HandHelping className="h-3.5 w-3.5" aria-hidden="true" />
                                   Hand Over
                                 </button>
                                 <button
                                   type="button"
-                                  disabled={isBusy}
                                   onClick={() => setRejectTarget(record)}
-                                  className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-danger-bg)] px-2.5 text-xs font-semibold text-[var(--status-danger-ink)] transition-opacity hover:opacity-85 disabled:opacity-50"
+                                  className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[var(--status-danger-bg)] px-2.5 text-xs font-semibold text-[var(--status-danger-ink)] transition-opacity hover:opacity-85"
                                 >
                                   <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                                   Reject
@@ -413,8 +412,7 @@ export function CirculationDeskView() {
                         </td>
                       ) : null}
                     </tr>
-                  );
-                })}
+                ))}
               </tbody>
             </table>
           </div>
@@ -444,10 +442,40 @@ export function CirculationDeskView() {
           />
 
           <ConfirmDialog
+            open={readyTarget !== null}
+            title="Mark ready for pickup?"
+            description="Starts the 2-day pickup window for this student."
+            confirmLabel="Mark ready"
+            loadingLabel="Updating..."
+            cancelLabel="Cancel"
+            variant="primary"
+            isLoading={markingReady}
+            details={
+              readyTarget ? (
+                <div className="rounded-lg bg-[var(--canvas-vellum)] p-3.5 text-sm">
+                  <p className="font-serif font-semibold text-[var(--ink-primary)]">
+                    {readyTarget.book.title}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                    <span className="tabular font-mono">#{readyTarget.id}</span> ·{" "}
+                    <span className="capitalize">{readyTarget.student.name || "Unnamed"}</span>
+                    {readyTarget.student.student_id ? (
+                      <span className="tabular font-mono"> ({readyTarget.student.student_id})</span>
+                    ) : null}
+                  </p>
+                </div>
+              ) : null
+            }
+            onConfirm={() => void handleConfirmMarkReady()}
+            onClose={() => setReadyTarget(null)}
+          />
+
+          <ConfirmDialog
             open={returnTarget !== null}
             title="Confirm book return?"
             description="This frees the copy immediately and cannot be undone."
             confirmLabel="Confirm Return"
+            loadingLabel="Recording..."
             cancelLabel="Cancel"
             variant="danger"
             isLoading={returning}

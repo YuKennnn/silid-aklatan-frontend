@@ -20,6 +20,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { OPEN_LIBRARY_BASE_URL } from "@/lib/constants";
 import { subscribePreferences } from "@/lib/preferences";
 import type { Profile } from "@/lib/types";
@@ -251,6 +252,7 @@ export function AppShell({ profile, onSignOut, children }: AppShellProps) {
   const drawerRef = useRef<HTMLDialogElement>(null);
   const pressedOutsideRef = useRef(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const isAdmin = profile.role === "admin";
@@ -300,11 +302,16 @@ export function AppShell({ profile, onSignOut, children }: AppShellProps) {
     return subscribePreferences(() => {});
   }, []);
 
-  async function handleSignOut() {
-    setSigningOut(true);
+  function requestSignOut() {
     closeMobileDrawer();
+    setSignOutConfirmOpen(true);
+  }
+
+  async function handleConfirmSignOut() {
+    setSigningOut(true);
     try {
       await onSignOut();
+      setSignOutConfirmOpen(false);
     } finally {
       setSigningOut(false);
     }
@@ -417,7 +424,7 @@ export function AppShell({ profile, onSignOut, children }: AppShellProps) {
             accountActive={accountActive}
             signingOut={signingOut}
             onNavigate={closeMobileDrawer}
-            onSignOutClick={() => void handleSignOut()}
+            onSignOutClick={requestSignOut}
           />
         </div>
       </dialog>
@@ -452,7 +459,7 @@ export function AppShell({ profile, onSignOut, children }: AppShellProps) {
             displayName={displayName}
             accountActive={accountActive}
             signingOut={signingOut}
-            onSignOutClick={() => void handleSignOut()}
+            onSignOutClick={requestSignOut}
           />
         </div>
       </aside>
@@ -491,6 +498,31 @@ export function AppShell({ profile, onSignOut, children }: AppShellProps) {
           </div>
         </footer>
       </div>
+
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        title="Sign out of Silid Aklatan?"
+        description="You will need to sign in again with your @dnsc.edu.ph Google account to continue."
+        confirmLabel="Sign out"
+        loadingLabel="Signing out..."
+        cancelLabel="Stay signed in"
+        variant="danger"
+        isLoading={signingOut}
+        details={
+          <div className="rounded-lg bg-[var(--canvas-vellum)] px-4 py-3 text-sm">
+            <p
+              className={`font-medium text-[var(--ink-primary)] ${
+                profile.name ? "capitalize" : ""
+              }`}
+            >
+              {displayName}
+            </p>
+            <p className="text-xs text-[var(--ink-muted)]">{profile.email}</p>
+          </div>
+        }
+        onConfirm={() => void handleConfirmSignOut()}
+        onClose={() => setSignOutConfirmOpen(false)}
+      />
     </div>
   );
 }

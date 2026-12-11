@@ -109,6 +109,7 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  loadingLabel?: string;
   cancelLabel?: string;
   variant?: "primary" | "danger";
   isLoading?: boolean;
@@ -123,6 +124,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  loadingLabel = "Working...",
   cancelLabel = "Cancel",
   variant = "danger",
   isLoading = false,
@@ -160,7 +162,7 @@ export function ConfirmDialog({
               variant === "danger" ? "var(--accent-primary)" : "var(--shell-forest)",
           }}
         >
-          {isLoading ? "Saving..." : confirmLabel}
+          {isLoading ? loadingLabel : confirmLabel}
         </button>
       </div>
     </ModalDialog>
